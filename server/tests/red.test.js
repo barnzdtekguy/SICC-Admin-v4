@@ -10,16 +10,8 @@ const leaderInvite = '/public/red/leader-invites';
 const teamInvite = '/public/red/team-invites';
 const tokenOf = data => data.path.split('#')[1];
 const newPhone = () => `080${crypto.randomInt(10000000, 100000000)}`;
-const signup = (name, extra = {}) => ({ name, phone: newPhone(), password: h.PASSWORD, ...extra });
-const accept = async (agent, prefix, token, fields) => {
-  const res = await h.api(agent, 'post', `${prefix}/accept`, { token, ...fields });
-  if (res.status === 201) {
-    assert.deepEqual(res.body.data.restrictions, ['pin_setup']);
-    assert.equal((await h.api(agent, 'get', '/red/team')).body.code, 'pin_setup');
-    await h.completePinSetup(agent);
-  }
-  return res;
-};
+const details = (name, extra = {}) => ({ name, phone: newPhone(), ...extra });
+const accept = (agent, prefix, token, fields) => h.api(agent, 'post', `${prefix}/accept`, { token, ...fields });
 const inspect = (agent, prefix, token) => h.api(agent, 'post', `${prefix}/inspect`, { token });
 const dataOf = (res, status = 200) => { assert.equal(res.status, status, JSON.stringify(res.body)); return res.body.data; };
 const invalidShape = res => { assert.equal(res.status, 404); return { error: res.body.error, code: res.body.code }; };
@@ -59,7 +51,7 @@ test('shared staff contact numbers remain valid and cannot be used for R.E.D. si
     assert.equal(staff.red_phone_login, undefined);
   }
   const invite = await generate(1);
-  const duplicate = await accept(guest(), leaderInvite, tokenOf(invite), signup('New Leader', { phone }));
+  const duplicate = await accept(guest(), leaderInvite, tokenOf(invite), details('New Leader', { phone }));
   assert.equal(duplicate.status, 409);
   assert.equal(duplicate.body.code, 'red_account_unavailable');
   assert.equal(dataOf(await h.api(admin, 'get', `${adminRoutes}/${invite.id}`)).used, 0);
@@ -78,9 +70,12 @@ test('leader invites hash tokens, count declines, and grant the final place only
   assert.equal((await guest().post(`/api${leaderInvite}/inspect`).set('X-SICC-Client', 'web').set('Origin', 'https://untrusted.test').send({ token })).status, 403);
   assert.deepEqual(dataOf(await inspect(guest(), leaderInvite, token)), { kind: 'leader' });
   assert.deepEqual(dataOf(await h.api(guest(), 'post', `${leaderInvite}/decline`, { token })), { recorded: true });
+  assert.equal((await accept(guest(), leaderInvite, token, { phone: newPhone() })).status, 400);
+  assert.equal((await accept(guest(), leaderInvite, token, { name: 'Ada Leader' })).status, 400);
+  assert.equal((await accept(guest(), teamInvite, token, details('Ada Leader'))).status, 404);
 
   const candidates = [guest(), guest()];
-  const forms = ['Ada Leader', 'Bola Leader'].map(name => signup(name, { role: 'bishop', team_id: 'untrusted' }));
+  const forms = ['Ada Leader', 'Bola Leader'].map(name => details(name, { role: 'bishop', team_id: 'untrusted', retry_token: crypto.randomUUID() }));
   const results = await Promise.all(candidates.map((agent, index) => accept(agent, leaderInvite, token, forms[index])));
   assert.deepEqual(results.map(res => res.status).sort(), [201, 404], JSON.stringify(results.map(res => res.body)));
   const winner = results.findIndex(res => res.status === 201);
@@ -88,7 +83,18 @@ test('leader invites hash tokens, count declines, and grant the final place only
   leaderInfo = { ...dataOf(results[winner], 201).profile, localPhone: forms[winner].phone };
   assert.equal(leaderInfo.role, 'red_leader');
   assert.equal(leaderInfo.email, null);
-  assert.equal(dataOf(await h.api(leader, 'get', '/auth/me')).profile.id, leaderInfo.id);
+  assert.deepEqual(dataOf(results[winner], 201).restrictions, []);
+  const restored = dataOf(await h.api(leader, 'get', '/auth/me'));
+  assert.equal(restored.profile.id, leaderInfo.id);
+  assert.deepEqual(restored.restrictions, []);
+  assert.equal(restored.quick_login.passwordless, true);
+  assert.equal(dataOf(await h.api(leader, 'get', '/red/dashboard')).current, 0);
+  const retriedLeader = guest();
+  assert.equal(dataOf(await accept(retriedLeader, leaderInvite, token, forms[winner])).profile.id, leaderInfo.id);
+  assert.equal(dataOf(await h.api(retriedLeader, 'get', '/auth/sessions')).length, 1);
+  const [profile] = await query('SELECT phone, password_hash FROM profiles WHERE id = ?', [leaderInfo.id]);
+  assert.equal(profile.phone, `+234${leaderInfo.localPhone.slice(1)}`);
+  assert.equal(profile.password_hash, null);
   team = dataOf(await h.api(leader, 'get', '/red/team'));
   assert.equal(team.joined, 1);
   assert.equal(team.seat_limit, 5);
@@ -108,12 +114,13 @@ test('leader invites hash tokens, count declines, and grant the final place only
   const same = invalidShape(await inspect(guest(), leaderInvite, 'x'.repeat(43)));
   for (const unavailable of [invitation, expired, revoked]) {
     assert.deepEqual(invalidShape(await inspect(guest(), leaderInvite, tokenOf(unavailable))), same);
+    assert.deepEqual(invalidShape(await accept(guest(), leaderInvite, tokenOf(unavailable), details('Another Leader'))), same);
   }
   const replacement = dataOf(await h.api(admin, 'post', `${adminRoutes}/${defaultInvite.id}/regenerate`, {}), 201);
   assert.equal(replacement.capacity, 10);
   assert.notEqual(replacement.path, defaultInvite.path);
   assert.deepEqual(invalidShape(await inspect(guest(), leaderInvite, tokenOf(defaultInvite))), same);
-  const duplicate = await accept(guest(), leaderInvite, tokenOf(replacement), signup('Other Leader', { phone: `+234 ${leaderInfo.localPhone.slice(1)}` }));
+  const duplicate = await accept(guest(), leaderInvite, tokenOf(replacement), details('Other Leader', { phone: `+234 ${leaderInfo.localPhone.slice(1)}` }));
   assert.equal(duplicate.status, 409, JSON.stringify(duplicate.body));
   assert.equal(duplicate.body.code, 'red_account_unavailable');
   assert.equal(dataOf(await h.api(admin, 'get', `${adminRoutes}/${replacement.id}`)).used, 0);
@@ -127,29 +134,40 @@ test('join belongs to the link’s team, rotation invalidates the old link, and 
   const token = tokenOf(initial);
   const expiringTeamLeader = guest();
   const extra = await generate(1);
-  dataOf(await accept(expiringTeamLeader, leaderInvite, tokenOf(extra), signup('Independent Leader')), 201);
+  dataOf(await accept(expiringTeamLeader, leaderInvite, tokenOf(extra), details('Independent Leader')), 201);
   const otherLink = dataOf(await h.api(expiringTeamLeader, 'get', '/red/team/join-link'));
   await query('UPDATE red_invites SET expires_at = DATE_SUB(UTC_TIMESTAMP(), INTERVAL 1 SECOND) WHERE id = ?', [otherLink.id]);
   const same = invalidShape(await inspect(guest(), teamInvite, 'x'.repeat(43)));
   assert.deepEqual(invalidShape(await inspect(guest(), teamInvite, tokenOf(otherLink))), same);
+  assert.deepEqual(invalidShape(await accept(guest(), teamInvite, tokenOf(otherLink), details('Expired Member'))), same);
   assert.deepEqual(dataOf(await inspect(guest(), teamInvite, token)),
     { kind: 'member', leader_name: leaderInfo.name, joined: 1, seat_limit: 5 });
   member = guest();
-  const fields = signup('Chioma Member', { team_id: 'another-team', role: 'admin' });
-  memberInfo = dataOf(await accept(member, teamInvite, token, fields), 201).profile;
+  const fields = details('Chioma Member', { team_id: 'another-team', role: 'admin', retry_token: crypto.randomUUID() });
+  const memberAttempts = [member, guest()];
+  const results = await Promise.all(memberAttempts.map(agent => accept(agent, teamInvite, token, fields)));
+  assert.deepEqual(results.map(res => res.status).sort(), [200, 201], JSON.stringify(results.map(res => res.body)));
+  memberInfo = dataOf(results[0], results[0].status).profile;
+  assert.equal(results[1].body.data.profile.id, memberInfo.id);
+  assert.deepEqual(results[0].body.data.restrictions, []);
   assert.equal(memberInfo.role, 'red_member');
   assert.equal(memberInfo.email, null);
+  assert.equal(dataOf(await h.api(member, 'get', '/red/dashboard')).current, 0);
   assert.deepEqual(dataOf(await h.api(member, 'get', '/red/team')), {
     id: team.id, leader_name: leaderInfo.name, joined: 2, seat_limit: 5, deactivated_at: null,
   });
-  const duplicate = await accept(guest(), teamInvite, token, signup('Another Person', { phone: leaderInfo.localPhone }));
+  const retryAsGuest = await accept(guest(), teamInvite, token, { ...fields, retry_token: crypto.randomUUID() });
+  assert.equal(retryAsGuest.status, 409);
+  assert.equal(retryAsGuest.headers['set-cookie'], undefined);
+  const duplicate = await accept(guest(), teamInvite, token, details('Another Person', { phone: leaderInfo.localPhone }));
   assert.equal(duplicate.status, 409);
   const replacement = dataOf(await h.api(leader, 'post', '/red/team/join-link', { team_id: 'another-team' }), 201);
   assert.equal(replacement.capacity, 3);
   assert.deepEqual(invalidShape(await inspect(guest(), teamInvite, token)), same);
+  assert.deepEqual(invalidShape(await accept(guest(), teamInvite, token, fields)), same);
   const activeToken = tokenOf(replacement);
-  for (const name of ['David Member', 'Ebuka Member']) dataOf(await accept(guest(), teamInvite, activeToken, signup(name)), 201);
-  const final = await Promise.all(['Favour Member', 'Grace Member'].map(name => accept(guest(), teamInvite, activeToken, signup(name))));
+  for (const name of ['David Member', 'Ebuka Member']) dataOf(await accept(guest(), teamInvite, activeToken, details(name)), 201);
+  const final = await Promise.all(['Favour Member', 'Grace Member'].map(name => accept(guest(), teamInvite, activeToken, details(name))));
   assert.deepEqual(final.map(res => res.status).sort(), [201, 404], JSON.stringify(final.map(res => res.body)));
   const full = dataOf(await h.api(leader, 'get', '/red/team'));
   assert.equal(full.joined, 5);
@@ -157,9 +175,7 @@ test('join belongs to the link’s team, rotation invalidates the old link, and 
   assert.deepEqual(invalidShape(await inspect(guest(), teamInvite, activeToken)), same);
   assert.equal((await h.api(leader, 'post', '/red/team/join-link')).status, 409);
   const phone = `+234 ${fields.phone.slice(1, 4)}-${fields.phone.slice(4)}`;
-  const reauth = dataOf(await h.api(guest(), 'post', '/auth/login', { identifier: phone, password: fields.password }));
-  assert.equal(reauth.profile.id, memberInfo.id);
-  assert.deepEqual(reauth.restrictions, []);
+  assert.equal((await h.api(guest(), 'post', '/auth/login', { identifier: phone, password: h.PASSWORD })).status, 401);
   assert.equal((await h.api(member, 'get', '/red/team/join-link')).status, 403);
   assert.equal((await h.api(member, 'post', '/red/team/join-link')).status, 403);
   assert.equal((await h.api(leader, 'post', `/red/admin/teams/${team.id}/deactivate`)).status, 403);

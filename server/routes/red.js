@@ -71,9 +71,9 @@ signed.post('/reports/:month', ...lead, route(async (req, res) => {
 for (const [path, kind] of [['leader-invites', 'leader'], ['team-invites', 'member']]) {
   publicInvites.post(`/${path}/inspect`, redInviteLimiter, route(async (req, res) => ok(res, await invites.inspectInvite(req, kind))));
   publicInvites.post(`/${path}/accept`, redSignupLimiter, route(async (req, res) => {
-    const { profile, session } = await invites.acceptInvite(req, kind);
+    const { profile, session, replayed } = await invites.acceptInvite(req, kind);
     res.cookie(COOKIE_NAME, session.token, cookieOptions(session.ttl));
-    return ok(res, sessionPayload(profile, session), 201);
+    return ok(res, sessionPayload(profile, session), replayed ? 200 : 201);
   }));
 }
 publicInvites.post('/leader-invites/decline', redInviteLimiter, route(async (req, res) => ok(res, await invites.declineInvite(req))));

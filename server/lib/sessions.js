@@ -3,13 +3,21 @@ const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const { query, queryOn } = require('../db');
 const { config } = require('../config');
-const { credentialState } = require('./auth-policy');
+const { credentialState, utcMillis } = require('./auth-policy');
 
 const sqlTime = date => new Date(date).toISOString().slice(0, 19).replace('T', ' ');
 const COOKIE_NAME = config.isProd ? '__Host-sicc_session' : 'sicc_session';
 
 function cookieOptions(maxAgeSeconds) {
   return { httpOnly: true, secure: config.isProd, sameSite: 'strict', path: '/', maxAge: maxAgeSeconds * 1000 };
+}
+
+const signSession = (userId, id, ttl) => jwt.sign({ sub: userId, sid: id }, config.jwtSecret, { algorithm: 'HS256', expiresIn: ttl });
+
+function resumeSession(userId, session) {
+  const ttl = Math.floor(utcMillis(session.expires_at) / 1000) - Math.floor(Date.now() / 1000);
+  if (!(ttl > 0)) return null;
+  return { ...session, token: signSession(userId, session.id, ttl), ttl };
 }
 
 async function createSession(profile, { remember = false, ip = null, userAgent = null, mfaPassed = false, quickDeviceId = null } = {}, connection = null) {
@@ -21,8 +29,7 @@ async function createSession(profile, { remember = false, ip = null, userAgent =
   const values = [id, profile.id, remember ? 1 : 0, mfaPassed ? 1 : 0, ip ? String(ip).slice(0, 64) : null, userAgent ? String(userAgent).slice(0, 255) : null, sqlTime(expires), full_auth_at, quickDeviceId];
   if (connection) await connection.execute(sql, values);
   else await query(sql, values);
-  const token = jwt.sign({ sub: profile.id, sid: id }, config.jwtSecret, { algorithm: 'HS256', expiresIn: ttl });
-  return { id, token, ttl, expires, expires_at: sqlTime(expires), remember, full_auth_at, mfa_passed: mfaPassed };
+  return { id, token: signSession(profile.id, id, ttl), ttl, expires, expires_at: sqlTime(expires), remember, full_auth_at, mfa_passed: mfaPassed };
 }
 
 const verifyToken = token => jwt.verify(token, config.jwtSecret, { algorithms: ['HS256'] });
@@ -52,4 +59,4 @@ const listSessions = userId => query(
   'SELECT id, remember, ip, user_agent, created_at, last_seen_at, expires_at FROM sessions WHERE user_id = ? AND revoked_at IS NULL AND expires_at > CURRENT_TIMESTAMP ORDER BY last_seen_at DESC', [userId]);
 const purgeOldSessions = () => query('DELETE FROM sessions WHERE (revoked_at IS NOT NULL AND revoked_at < DATE_SUB(CURRENT_TIMESTAMP, INTERVAL 30 DAY)) OR expires_at < DATE_SUB(CURRENT_TIMESTAMP, INTERVAL 30 DAY)');
 
-module.exports = { COOKIE_NAME, cookieOptions, createSession, verifyToken, signChallenge, verifyChallenge, revokeSession, revokeAllForUser, revokeTrustedDevices, listSessions, purgeOldSessions };
+module.exports = { COOKIE_NAME, cookieOptions, resumeSession, createSession, verifyToken, signChallenge, verifyChallenge, revokeSession, revokeAllForUser, revokeTrustedDevices, listSessions, purgeOldSessions };

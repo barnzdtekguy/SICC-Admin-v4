@@ -12,13 +12,12 @@ const dataOf = (res, status = 200) => { assert.equal(res.status, status, JSON.st
 const phone = () => `080${randomInt(10000000, 100000000)}`;
 const token = invite => invite.path.split('#')[1];
 const createForm = (extra = {}) => ({ id: randomUUID(), full_name: 'Tomi New Convert', address: '23 Mission Road', consent: true, ...extra });
-let app, admin, bishop, leader, member, otherLeader, leaderProfile, memberProfile, team, originalSettings, initialInvite, submittedTeamId;
+let app, admin, bishop, leader, member, otherLeader, leaderProfile, leaderCookie, memberProfile, team, originalSettings, initialInvite, submittedTeamId;
 
 async function onboard(invite, kind, name) {
   const agent = h.request.agent(app);
-  const signedIn = dataOf(await h.api(agent, 'post', `/public/red/${kind}-invites/accept`, { token: token(invite), name, phone: phone(), password: h.PASSWORD }), 201);
-  await h.completePinSetup(agent);
-  return { agent, profile: signedIn.profile };
+  const response = await h.api(agent, 'post', `/public/red/${kind}-invites/accept`, { token: token(invite), name, phone: phone() });
+  return { agent, profile: dataOf(response, 201).profile, cookie: response.headers['set-cookie'][0].split(';')[0] };
 }
 
 before(async () => {
@@ -30,7 +29,7 @@ before(async () => {
   const end = addDays(today, 120);
   dataOf(await h.api(admin, 'patch', '/red/settings', { campaign_start: addDays(today, -20), campaign_end: end, final_report_opens: end }));
   initialInvite = dataOf(await h.api(admin, 'post', '/red/leader-invites', { capacity: 5 }), 201);
-  ({ agent: leader, profile: leaderProfile } = await onboard(initialInvite, 'leader', 'Test Team Leader'));
+  ({ agent: leader, profile: leaderProfile, cookie: leaderCookie } = await onboard(initialInvite, 'leader', 'Test Team Leader'));
   const join = dataOf(await h.api(leader, 'get', '/red/team/join-link'));
   ({ agent: member, profile: memberProfile } = await onboard(join, 'team', 'Test Team Member'));
   ({ agent: otherLeader } = await onboard(initialInvite, 'leader', 'Independent Team Leader'));
@@ -264,15 +263,12 @@ test('weekly reminders notify active members and leaders behind pace only once p
 });
 
 test('a leader receives a team refresh after a member records a soul', async () => {
-  const signedIn = await h.api(h.request.agent(app), 'post', '/auth/login', { identifier: leaderProfile.username, password: h.PASSWORD });
-  assert.equal(signedIn.status, 200);
-  const cookie = signedIn.headers['set-cookie'][0].split(';')[0];
   const server = app.listen(0, '127.0.0.1');
   await new Promise(resolve => server.once('listening', resolve));
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), 8000);
   try {
-    const response = await fetch(`http://127.0.0.1:${server.address().port}/api/red/team/updates`, { headers: { cookie }, signal: abort.signal });
+    const response = await fetch(`http://127.0.0.1:${server.address().port}/api/red/team/updates`, { headers: { cookie: leaderCookie }, signal: abort.signal });
     assert.match(response.headers.get('content-type'), /text\/event-stream/);
     const stream = response.body.getReader();
     assert.match(Buffer.from((await stream.read()).value).toString(), /connected/);

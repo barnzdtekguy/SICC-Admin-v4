@@ -147,7 +147,7 @@ function PushToggle() {
 }
 
 export default function SecurityCenter() {
-  const { profile, refresh } = useAuth();
+  const { profile, refresh, quickLogin } = useAuth();
   const { mode, setMode } = useTheme();
   const [installable, setInstallable] = useState(canInstall());
   useEffect(() => { const t = setInterval(() => setInstallable(canInstall()), 1500); return () => clearInterval(t); }, []);
@@ -157,7 +157,7 @@ export default function SecurityCenter() {
     <div style={{ display: 'grid', gap: 18, maxWidth: 860 }}>
       <PageHeader title="Security & devices" subtitle="Protect your account and manage where you are signed in." />
       <QuickLoginSettings />
-      <Panel title="Password"><PasswordForm /></Panel>
+      {!quickLogin?.passwordless && <Panel title="Password"><PasswordForm /></Panel>}
       <Panel title="Two-step verification" action={profile?.mfa_enabled ? <Badge label="On" color={C.success} /> : <Badge label="Off" color={C.warning} />}>
         {profile?.mfa_enabled
           ? <div><p style={{ fontSize: 14, color: C.textSecondary, marginBottom: 10 }}>You’ll be asked for a code from your authenticator app each time you sign in.</p>{required ? <p style={{ fontSize: 13, color: C.textMuted }}>Required for your role, so it can’t be turned off. If you lose your phone, use a recovery code or ask the Bishop to reset it.</p> : <DisableMfa onDone={refresh} />}</div>

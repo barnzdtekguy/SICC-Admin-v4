@@ -1,18 +1,20 @@
 'use strict';
 const { createHmac } = require('node:crypto');
 const { config, deriveKey } = require('../config');
+const { RED_ROLES } = require('../permissions');
 
 const RECENT_AUTH_MS = 15 * 60 * 1000;
 const sqlTime = value => new Date(value).toISOString().slice(0, 19).replace('T', ' ');
 const utcMillis = value => value ? Date.parse(`${value.replace(' ', 'T')}Z`) : NaN;
 const mfaRequired = profile => config.mfaRequiredRoles.includes(profile.role);
 const quickMfaRequired = profile => mfaRequired(profile) || ['bishop', 'admin'].includes(profile.role);
+const isPasswordlessRed = profile => profile.password_hash === null && RED_ROLES.includes(profile.role);
 
 function accountRestrictions(profile, session) {
   const restrictions = [];
   if (profile.must_change_password) restrictions.push('password_change');
   if (mfaRequired(profile) && !profile.mfa_enabled) restrictions.push('mfa_setup');
-  if (!profile.quick_pin_hash && session?.full_auth_at) restrictions.push('pin_setup');
+  if (!profile.quick_pin_hash && session?.full_auth_at && !isPasswordlessRed(profile)) restrictions.push('pin_setup');
   return restrictions;
 }
 
@@ -27,4 +29,4 @@ function credentialState(profile) {
     .digest();
 }
 
-module.exports = { sqlTime, utcMillis, quickMfaRequired, accountRestrictions, recentlyAuthenticated, credentialState };
+module.exports = { sqlTime, utcMillis, quickMfaRequired, accountRestrictions, recentlyAuthenticated, credentialState, isPasswordlessRed };

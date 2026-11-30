@@ -253,30 +253,55 @@ describe('Operation R.E.D. onboarding', () => {
     }
   });
 
-  it('signs up a leader with a phone and opens the private dashboard', async () => {
+  it.each([
+    ['leader', leader, 'leader-invites', /you have been invited to lead/i],
+    ['member', member, 'team-invites', /join ada leader/i],
+  ])('takes a %s from their invitation directly to the right dashboard', async (kind, person, path, title) => {
+    const joinPath = `/red/invite/member#${token}`;
+    vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true, addEventListener() {}, removeEventListener() {} });
     const calls = mockApi({
       '/auth/me': signedOut,
-      'POST /public/red/leader-invites/inspect': { kind: 'leader' },
-      'POST /public/red/leader-invites/accept': [session(leader), 201],
+      [`POST /public/red/${path}/inspect`]: { ...team, kind },
+      [`POST /public/red/${path}/accept`]: [session(person), 201],
       '/red/team': { ...team, members: [{ ...leader, joined_at: '2026-11-23 10:00:00' }] },
       '/red/dashboard': progress,
+      '/red/team/join-link': { id: 'join-id', status: 'Active', capacity: 4, used: 0, expires_at: '2099-12-01 10:00:00', path: joinPath },
     });
     const user = userEvent.setup();
-    goto(`/red/invite/leader#${token}`);
+    vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+    goto(`/red/invite/${kind}#${token}`);
     render(<App />);
-    expect(await screen.findByRole('heading', { name: /you have been invited to lead/i })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Accept' }));
-    await user.type(screen.getByRole('textbox', { name: 'Full name' }), 'Ada Leader');
-    await user.type(screen.getByRole('textbox', { name: 'Phone number' }), '08012345678');
-    await user.type(screen.getByLabelText(/^Password/), 'Granite!Lantern-7731');
-    await user.click(screen.getByRole('button', { name: 'Create account and sign in' }));
-    expect(await screen.findByRole('heading', { name: /^Good (morning|afternoon|evening), Ada$/, level: 1 })).toBeInTheDocument();
-    expect(await screen.findByRole('heading', { name: 'Team roster' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Accept Invitation' }));
+    const name = screen.getByRole('textbox', { name: 'Full name' });
+    const phone = screen.getByRole('textbox', { name: 'Phone number' });
+    expect(name).toBeRequired();
+    expect(phone).toBeRequired();
+    expect(screen.queryByLabelText(/email|password/i)).toBeNull();
+    await user.type(name, person.name);
+    await user.type(phone, '08012345678');
+    await user.click(screen.getByRole('button', { name: 'Continue to Dashboard' }));
+    expect(await screen.findByRole('heading', { name: new RegExp(`^Good (morning|afternoon|evening), ${person.name.split(' ')[0]}$`), level: 1 })).toBeInTheDocument();
     expect(window.location.pathname).toBe('/app/overview');
     expect(window.location.hash).toBe('');
     expect(calls.find(call => call.path.endsWith('/accept')).body).toEqual({
-      name: 'Ada Leader', phone: '08012345678', email: '', password: 'Granite!Lantern-7731', token,
+      name: person.name, phone: '08012345678', token, retry_token: expect.any(String),
     });
+    expect(calls.some(call => call.path === '/auth/login')).toBe(false);
+    if (kind === 'leader') {
+      expect(await screen.findByRole('heading', { name: 'Team roster' })).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'More' }));
+      const more = await screen.findByRole('dialog', { name: 'More pages' });
+      await user.click(within(more).getByRole('button', { name: 'Join link' }));
+      await user.click(await screen.findByRole('button', { name: 'Copy link' }));
+      expect(navigator.clipboard.writeText).toHaveBeenCalledWith(new URL(joinPath, window.location.origin).href);
+      expect(await screen.findByText('Link copied.')).toBeInTheDocument();
+    } else {
+      expect(screen.queryByRole('heading', { name: 'Team roster' })).toBeNull();
+      await user.click(await screen.findByRole('button', { name: /team size/i }));
+      expect(await screen.findByRole('heading', { name: 'My team', level: 1 })).toBeInTheDocument();
+      expect(await screen.findByText(/Team led by Ada Leader/)).toBeInTheDocument();
+    }
   });
 
   it('records a decline without opening an account form', async () => {
@@ -293,22 +318,39 @@ describe('Operation R.E.D. onboarding', () => {
     expect(calls.find(call => call.path.endsWith('/decline')).body).toEqual({ token });
   });
 
-  it('shows a neutral duplicate phone error and offers sign-in on a team invitation', async () => {
-    mockApi({
+  it('keeps the invitation form open on a duplicate phone error', async () => {
+    const calls = mockApi({
       '/auth/me': signedOut,
       'POST /public/red/team-invites/inspect': { ...team, kind: 'member' },
-      'POST /public/red/team-invites/accept': [{ error: 'We couldn’t create this account.', code: 'red_account_unavailable' }, 409],
+      'POST /public/red/team-invites/accept': [{ error: 'Check your phone number or ask the invitation sender for help.', code: 'red_account_unavailable' }, 409],
     });
     const user = userEvent.setup();
     goto(`/red/invite/member#${token}`);
     render(<App />);
     expect(await screen.findByRole('heading', { name: /join ada leader/i })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Accept' }));
+    await user.click(screen.getByRole('button', { name: 'Accept Invitation' }));
     await user.type(screen.getByRole('textbox', { name: 'Full name' }), 'Bola Member');
     await user.type(screen.getByRole('textbox', { name: 'Phone number' }), '08012345678');
-    await user.type(screen.getByLabelText(/^Password/), 'Granite!Lantern-7731');
-    await user.click(screen.getByRole('button', { name: 'Create account and sign in' }));
-    expect(await screen.findByRole('link', { name: 'Sign in to an existing account' })).toHaveAttribute('href', '/login');
+    const submit = screen.getByRole('button', { name: 'Continue to Dashboard' });
+    await user.click(submit);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Check your phone number');
+    expect(screen.queryByRole('link', { name: /sign in/i })).toBeNull();
+    await user.click(submit);
+    await waitFor(() => expect(calls.filter(call => call.path.endsWith('/accept'))).toHaveLength(2));
+    const submissions = calls.filter(call => call.path.endsWith('/accept'));
+    expect(submissions[1].body.retry_token).toBe(submissions[0].body.retry_token);
+  });
+
+  it.each(['leader', 'member'])('shows a clear error for an unavailable %s invitation', async kind => {
+    const path = kind === 'leader' ? 'leader-invites' : 'team-invites';
+    mockApi({
+      '/auth/me': signedOut,
+      [`POST /public/red/${path}/inspect`]: [{ error: 'Link unavailable', code: 'red_invite_unavailable' }, 404],
+    });
+    goto(`/red/invite/${kind}#${token}`);
+    render(<App />);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/unavailable.*ask.*link/i);
+    expect(screen.queryByRole('button', { name: 'Accept Invitation' })).toBeNull();
   });
 
   it('supports phone sign-in and keeps a member out of church screens and leader actions', async () => {

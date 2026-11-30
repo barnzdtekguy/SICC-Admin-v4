@@ -1,16 +1,15 @@
-import { useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Alert, Btn, Input, Panel, Spinner } from '../shared/UI';
 import { useAuth } from '../../hooks/useAuth';
 import { apiRequest } from '../../lib/api';
-import { PASSWORD_HINT, validatePassword } from '../../../shared/password-policy.mjs';
 import '../../styles/red.css';
 
 const messages = {
   leader: 'This invitation is unavailable. Ask the church for a new link.',
   member: 'This team link is unavailable. Ask the team leader for a current link.',
 };
-const blank = { name: '', phone: '', email: '', password: '' };
+const blank = { name: '', phone: '' };
 
 export default function RedInvite() {
   const { kind } = useParams();
@@ -30,6 +29,7 @@ function Invitation({ kind, token }) {
   const [error, setError] = useState(null);
   const [pending, setPending] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const retryToken = useRef(null);
 
   useEffect(() => {
     document.title = 'Operation R.E.D. · SICC Admin';
@@ -49,14 +49,15 @@ function Invitation({ kind, token }) {
   }, [attempt, endpoint, token, validKind]);
 
   const respond = async action => {
-    if (action === 'accept') {
-      const problem = validatePassword(fields.password);
-      if (problem) { setError({ message: problem }); return; }
-    }
+    if (pending) return;
     setError(null);
     setPending(true);
     try {
-      const body = action === 'accept' ? { ...fields, token } : { token };
+      const body = { token };
+      if (action === 'accept') {
+        retryToken.current ??= crypto.randomUUID();
+        Object.assign(body, fields, { retry_token: retryToken.current });
+      }
       const data = await apiRequest(`${endpoint}/${action}`, { method: 'POST', body });
       if (action === 'decline') {
         setStage('declined');
@@ -92,28 +93,24 @@ function Invitation({ kind, token }) {
               <Btn onClick={() => { setStage('loading'); setAttempt(previous => previous + 1); }}>Try again</Btn>
             </div>
           )}
-          {invite && (stage === 'invited' || stage === 'signup') && (
+          {invite && (stage === 'invited' || stage === 'details') && (
             <div className="red-stack">
               <h1 className="display">
-                {stage === 'signup' ? 'Create your account' : leader ? 'You have been invited to lead a team in Operation R.E.D.' : `Join ${invite.leader_name}’s team`}
+                {stage === 'details' ? 'Enter your details' : leader ? 'You have been invited to lead a team in Operation R.E.D.' : `Join ${invite.leader_name}’s team`}
               </h1>
               {!leader && <p>{invite.joined} of {invite.seat_limit} joined</p>}
               {error && <Alert type="error" message={error.message} />}
-              {error?.code === 'red_account_unavailable' && <Link className="red-text-link" to="/login">Sign in to an existing account</Link>}
               {stage === 'invited' ? (
                 <div className="red-actions">
-                  <Btn disabled={pending} onClick={() => setStage('signup')}>Accept</Btn>
+                  <Btn disabled={pending} onClick={() => setStage('details')}>Accept Invitation</Btn>
                   {leader && <Btn variant="outline" loading={pending} onClick={() => respond('decline')}>Decline</Btn>}
                 </div>
               ) : (
                 <form className="red-stack" onSubmit={event => { event.preventDefault(); respond('accept'); }}>
                   <Input label="Full name" value={fields.name} onChange={update('name')} maxLength={160} required autoComplete="name" disabled={pending} />
                   <Input label="Phone number" value={fields.phone} onChange={update('phone')} type="tel" inputMode="tel" maxLength={40} required
-                    autoComplete="tel" hint="Use this number to sign in. Include the country code for numbers outside Nigeria." disabled={pending} />
-                  <Input label="Email (optional)" value={fields.email} onChange={update('email')} type="email" maxLength={254} autoComplete="email" disabled={pending} />
-                  <Input label="Password" value={fields.password} onChange={update('password')} type="password" required
-                    autoComplete="new-password" hint={PASSWORD_HINT} disabled={pending} />
-                  <Btn type="submit" loading={pending} full>Create account and sign in</Btn>
+                    autoComplete="tel" hint="Include the country code for numbers outside Nigeria." disabled={pending} />
+                  <Btn type="submit" loading={pending} full>Continue to Dashboard</Btn>
                 </form>
               )}
             </div>

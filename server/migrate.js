@@ -364,6 +364,14 @@ const migrations = [
       ) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
     },
   },
+  {
+    id: '018_red_invitation_sessions',
+    up: async () => {
+      await rawQuery('ALTER TABLE profiles MODIFY COLUMN password_hash VARCHAR(255) NULL');
+      await addColumn('red_invite_responses', 'retry_hash', 'BINARY(32) NULL');
+      await addColumn('red_invite_responses', 'retry_session_id', 'CHAR(36) NULL');
+    },
+  },
 ];
 
 // Belt and braces: block edits/deletes of audit rows at the database level where the host allows triggers.

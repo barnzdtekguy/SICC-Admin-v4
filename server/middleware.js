@@ -79,7 +79,7 @@ const apiLimiter = limiter(5 * 60 * 1000, 600, 'Too many requests. Please slow d
 const loginLimiter = limiter(15 * 60 * 1000, 40, 'Too many sign-in attempts from this network. Try again in a few minutes.');
 const publicCheckInLimiter = limiter(60 * 1000, 12, 'Too many check-in attempts. Please wait a minute.');
 const redInviteLimiter = limiter(5 * 60 * 1000, 50, 'Too many invitation requests. Please try again shortly.');
-const redSignupLimiter = limiter(15 * 60 * 1000, 20, 'Too many sign-up attempts. Please try again shortly.');
+const redSignupLimiter = limiter(15 * 60 * 1000, 20, 'Too many invitation acceptance attempts. Please try again shortly.');
 const userKey = req => `u:${req.profile?.id || req.ip}`;
 const exportLimiter = limiter(60 * 60 * 1000, 12, 'Export limit reached. Try again later.', userKey);
 const messageLimiter = limiter(60 * 60 * 1000, 20, 'Message sending limit reached. Try again later.', userKey);
