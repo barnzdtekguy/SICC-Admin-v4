@@ -1,6 +1,7 @@
 'use strict';
 const express = require('express');
 const jwt = require('jsonwebtoken');
+const rateLimit = require('express-rate-limit');
 const { query, queryOn, transaction } = require('../db');
 const { config } = require('../config');
 const { asyncRoute, HttpError, sendData } = require('../http');
@@ -16,10 +17,15 @@ const { audit } = require('../lib/audit');
 const { alert } = require('../lib/alert');
 const { sessionPayload } = require('../lib/session-response');
 const { normalizePhoneLogin } = require('../lib/phone-login');
+const { PIN_LIMIT, verifyLoginPin, saveLoginPin } = require('../lib/red-login-pin');
 
 const router = express.Router();
 router.use('/quick-login', require('./quick-login'));
 const self = [authenticate, requirePerm('account.self')];
+const pinNetworkLimit = rateLimit({
+  windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false, skipSuccessfulRequests: true,
+  handler: (_req, res) => res.status(429).json({ error: PIN_LIMIT }),
+});
 const unknownFailures = new Map(); // identifier -> { n, until }  (same lockout behaviour for accounts that do not exist)
 const sqlTime = d => new Date(d).toISOString().slice(0, 19).replace('T', ' ');
 const GENERIC = 'Invalid username/email or password.';
@@ -50,17 +56,19 @@ async function registerFailure(profile, req, identifier, why) {
   }
 }
 
-async function completeLogin(req, res, profile, { remember, mfaPassed }) {
+async function completeLogin(req, res, profile, { remember, mfaPassed, method }) {
+  const redPin = method === 'red_pin';
   const result = await transaction(async connection => {
     const [current] = await queryOn(connection, 'SELECT * FROM profiles WHERE id = ? FOR UPDATE', [profile.id]);
-    if (!current?.is_active || !credentialState(current).equals(credentialState(profile))) throw new HttpError(401, 'Please sign in again.');
-    const established = await createSession(current, { remember, ip: req.ip, userAgent: req.get('user-agent'), mfaPassed }, connection);
-    await queryOn(connection, 'UPDATE profiles SET failed_logins = 0, locked_until = NULL, last_login_at = CURRENT_TIMESTAMP, last_login_ip = ? WHERE id = ?', [String(req.ip || '').slice(0, 64), profile.id]);
+    if (!current?.is_active || !credentialState(current, method).equals(credentialState(profile, method))) throw new HttpError(401, 'Please sign in again.');
+    const established = await createSession(current, { remember, ip: req.ip, userAgent: req.get('user-agent'), mfaPassed, fullAuth: !redPin }, connection);
+    const resetPasswordFailures = redPin ? '' : 'failed_logins = 0, locked_until = NULL, ';
+    await queryOn(connection, `UPDATE profiles SET ${resetPasswordFailures}last_login_at = CURRENT_TIMESTAMP, last_login_ip = ? WHERE id = ?`, [String(req.ip || '').slice(0, 64), profile.id]);
     return { session: established, profile: current };
   });
   const { session } = result;
   res.cookie(COOKIE_NAME, session.token, cookieOptions(session.ttl));
-  await audit(req, { action: 'auth.login', entity_type: 'profile', entity_id: profile.id, detail: mfaPassed ? 'Signed in with two-factor' : 'Signed in', actor: { id: profile.id, name: profile.name, role: profile.role } });
+  await audit(req, { action: redPin ? 'auth.red_pin_login' : 'auth.login', entity_type: 'profile', entity_id: profile.id, detail: mfaPassed ? 'Signed in with two-factor' : 'Signed in', actor: { id: profile.id, name: profile.name, role: profile.role } });
   return result;
 }
 
@@ -95,15 +103,29 @@ router.post('/login', asyncRoute(async (req, res) => {
   return sendData(res, sessionPayload(login.profile, login.session));
 }));
 
+router.post('/red-pin/login', pinNetworkLimit, asyncRoute(async (req, res) => {
+  const { profile, error } = await verifyLoginPin(req);
+  if (error) throw error;
+  if (profile.mfa_enabled) return sendData(res, { mfa_required: true, challenge: signChallenge(profile, false, 'red_pin') });
+  const login = await completeLogin(req, res, profile, { remember: false, mfaPassed: false, method: 'red_pin' });
+  return sendData(res, sessionPayload(login.profile, login.session));
+}));
+
+router.post('/red-pin', ...self, enforceRestrictions, requirePerm('red.participate'), asyncRoute(async (req, res) => {
+  const { profile, error } = await saveLoginPin(req);
+  if (error) throw error;
+  return sendData(res, sessionPayload(profile, req.session));
+}));
+
 router.post('/mfa/verify', asyncRoute(async (req, res) => {
   let payload;
   try { payload = verifyChallenge(String(req.body?.challenge || '')); } catch (e) {
-    if (e instanceof jwt.JsonWebTokenError || e instanceof jwt.TokenExpiredError) throw new HttpError(401, 'Your sign-in step expired. Enter your password again.');
+    if (e instanceof jwt.JsonWebTokenError || e instanceof jwt.TokenExpiredError) throw new HttpError(401, 'Your sign-in step expired. Start sign-in again.');
     throw e;
   }
   const rows = await query('SELECT * FROM profiles WHERE id = ? LIMIT 1', [payload.sub]);
   const profile = rows[0];
-  if (!profile?.is_active || !profile.mfa_enabled || credentialState(profile).toString('base64url') !== payload.state) throw new HttpError(401, 'Your sign-in step expired. Enter your password again.');
+  if (!profile?.is_active || !profile.mfa_enabled || credentialState(profile, payload.method).toString('base64url') !== payload.state) throw new HttpError(401, 'Your sign-in step expired. Start sign-in again.');
   if (profile.locked_until && new Date(`${profile.locked_until.replace(' ', 'T')}Z`) > new Date()) {
     throw new HttpError(429, lockedMessage(new Date(`${profile.locked_until.replace(' ', 'T')}Z`).getTime()));
   }
@@ -112,7 +134,7 @@ router.post('/mfa/verify', asyncRoute(async (req, res) => {
   if (verification.recoveryRemaining !== undefined) {
     await audit(req, { action: 'auth.recovery_code_used', entity_type: 'profile', entity_id: profile.id, detail: `${verification.recoveryRemaining} recovery codes left`, actor: { id: profile.id, name: profile.name, role: profile.role } });
   }
-  const login = await completeLogin(req, res, profile, { remember: Boolean(payload.rem), mfaPassed: true });
+  const login = await completeLogin(req, res, profile, { remember: Boolean(payload.rem), mfaPassed: true, method: payload.method });
   return sendData(res, sessionPayload(login.profile, login.session));
 }));
 

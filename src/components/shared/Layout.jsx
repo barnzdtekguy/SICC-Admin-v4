@@ -10,6 +10,7 @@ import CommandPalette from './CommandPalette';
 import MemberDrawer from './MemberDrawer';
 import FloatingCard from './FloatingCard';
 import InstallApp from './InstallApp';
+import RedLoginPinForm from '../security/RedLoginPinForm';
 import WelcomeTour from './WelcomeTour';
 import { welcomeTourSteps } from './welcomeTourSteps';
 import '../../styles/app-shell.css';
@@ -127,6 +128,7 @@ export default function Layout({ activeTab, setActiveTab, mobile, children }) {
     catch { return 'install'; }
   });
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [loginPinOpen, setLoginPinOpen] = useState(false);
   const [memberId, setMemberId] = useState(null);
   const [online, setOnline] = useState(() => navigator.onLine);
   const [pending, setPending] = useState(0);
@@ -240,6 +242,9 @@ export default function Layout({ activeTab, setActiveTab, mobile, children }) {
                 <>
                   <div className="floating-card-account"><strong>{profile.name}</strong><small>{[roleLabel, profile.department || profile.kdf_area].filter(Boolean).join(' · ')}</small></div>
                   <div className="floating-card-actions">
+                    {redAccount && <button type="button" onClick={() => { close(); setLoginPinOpen(true); }}>
+                      <ShieldCheck {...icon} /> {profile.red_login_pin_configured ? 'Change Login PIN' : 'Set Up a Login PIN'}
+                    </button>}
                     <button type="button" onClick={() => go('security')}><ShieldCheck {...icon} /> Security & devices</button>
                     <button type="button" onClick={switchTheme}><ThemeIcon {...icon} /> {themeLabel}</button>
                     {installStatus !== 'installed' && <button type="button" onClick={() => setOpen('install')}><Download {...icon} /> Install app on this device</button>}
@@ -300,6 +305,10 @@ export default function Layout({ activeTab, setActiveTab, mobile, children }) {
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} pages={nav} onGo={go} onOpenMember={setMemberId} actions={actions} searchMembers={!redAccount} />
       {!redAccount && memberId && <MemberDrawer memberId={memberId} onClose={() => setMemberId(null)} />}
     </div>
+    {loginPinOpen && redAccount && <RedLoginPinForm changing={profile.red_login_pin_configured} onClose={() => {
+      setLoginPinOpen(false);
+      accountTrigger.current?.focus();
+    }} />}
     {!showInstall && showWelcomeTour && <WelcomeTour key={profile.id} shellRef={shellRef} steps={welcomeTourSteps(nav, dockKeys, role, mobile)}
       mobile={mobile} onDismiss={dismissWelcomeTour} />}
     </>

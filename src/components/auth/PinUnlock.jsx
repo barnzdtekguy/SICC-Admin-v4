@@ -75,6 +75,7 @@ export default function PinUnlock() {
         <div className="quick-login-links">
           <Link to="/login?password=1&pin=reset" state={state} aria-disabled={busy || undefined} onClick={event => { if (busy) event.preventDefault(); }}>Forgot PIN?</Link>
           <Link to="/login?password=1" state={state} aria-disabled={busy || undefined} onClick={event => { if (busy) event.preventDefault(); }}>Sign in with Password</Link>
+          <Link to="/login?red-pin=1" state={state} aria-disabled={busy || undefined} onClick={event => { if (busy) event.preventDefault(); }}>Operation R.E.D. PIN sign-in</Link>
         </div>
       </section>
     </main>

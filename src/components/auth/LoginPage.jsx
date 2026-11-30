@@ -1,8 +1,9 @@
 // src/components/auth/LoginPage.jsx
 import { useMemo, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { C, Spinner, Modal } from '../shared/UI';
-import { Mail, Lock, Eye, EyeOff, AlertCircle, UserRound, ArrowRight, Shield, MessageSquare } from 'lucide-react';
+import { Lock, Eye, EyeOff, AlertCircle, UserRound, ArrowRight, Shield, MessageSquare } from 'lucide-react';
 
 const tabs = [
   { key: 'email', label: 'Email', placeholder: 'Enter your email address' },
@@ -10,14 +11,16 @@ const tabs = [
   { key: 'phone', label: 'Phone', placeholder: 'Enter your phone number' },
 ];
 
-export default function LoginPage({ onBack }) {
-  const { login, verifyMfa, mfaChallenge, cancelMfa, notice, clearNotice } = useAuth();
+export default function LoginPage({ redPin = false }) {
+  const { login, loginWithPin, verifyMfa, mfaChallenge, cancelMfa, notice, clearNotice } = useAuth();
+  const { state } = useLocation();
   const [code, setCode] = useState('');
   const [useRecovery, setUseRecovery] = useState(false);
   const [step, setStep] = useState(1);
   const [identifierType, setIdentifierType] = useState('email');
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
+  const [pin, setPin] = useState('');
   const [showPass, setShowPass] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const [error, setError] = useState('');
@@ -93,6 +96,19 @@ export default function LoginPage({ onBack }) {
     } finally { setLoading(false); }
   };
 
+  const handlePinLogin = async e => {
+    e.preventDefault();
+    if (loading || !identifier.trim() || !/^\d{4}$/.test(pin)) return;
+    setError('');
+    setLoading(true);
+    setPin('');
+    try {
+      const result = await loginWithPin(identifier.trim(), pin);
+      if (result.mfaRequired) setCode('');
+      else if (!result.success) setError(result.error);
+    } finally { setLoading(false); }
+  };
+
   const handleBackToStepOne = () => {
     setError('');
     setPassword('');
@@ -143,9 +159,9 @@ export default function LoginPage({ onBack }) {
             <img src="/salem-logo.png" alt="Salem Logo" style={s.logo} />
           </div>
 
-          <h1 style={s.heading}>{mfaChallenge ? 'Two-step verification' : step === 1 ? 'Log In to SICC Admin' : 'Enter your Password'}</h1>
+          <h1 style={s.heading}>{mfaChallenge ? 'Two-step verification' : redPin ? 'Sign In with PIN' : step === 1 ? 'Log In to SICC Admin' : 'Enter your Password'}</h1>
           <div style={s.goldBar} />
-          <p style={s.tagline}>Internal Administrative Portal</p>
+          <p style={s.tagline}>{redPin ? 'Operation R.E.D.' : 'Internal Administrative Portal'}</p>
 
           {notice && !mfaChallenge && <div role="status" style={{ ...s.requestNote, marginTop: 0, marginBottom: 12 }}>{notice} <button type="button" onClick={clearNotice} style={s.changeLink}>Dismiss</button></div>}
 
@@ -177,8 +193,32 @@ export default function LoginPage({ onBack }) {
               <div style={s.secondaryLinks}>
                 <button type="button" onClick={() => { setUseRecovery(!useRecovery); setCode(''); setError(''); }} style={s.textAction}>{useRecovery ? 'Use authenticator app' : 'Use a recovery code'}</button>
                 <span style={s.linkDivider} />
-                <button type="button" onClick={() => { cancelMfa(); setStep(2); setError(''); }} style={s.textAction}>Cancel</button>
+                <button type="button" onClick={() => { cancelMfa(); if (!redPin) setStep(2); setError(''); }} style={s.textAction}>Cancel</button>
               </div>
+            </form>
+          ) : redPin ? (
+            <form onSubmit={handlePinLogin} style={s.form}>
+              <div style={s.fieldWrap}>
+                <label style={s.label} htmlFor="red-login-phone">Phone number</label>
+                <div style={s.inputRow}>
+                  <UserRound size={16} color={C.textMuted} style={s.iconLeft} />
+                  <input id="red-login-phone" type="tel" autoComplete="tel" inputMode="tel" required maxLength={40}
+                    placeholder="Phone number from your invitation" value={identifier} onChange={e => setIdentifier(e.target.value)} style={s.input} />
+                </div>
+              </div>
+              <div style={s.fieldWrap}>
+                <label style={s.label} htmlFor="red-login-pin">Four-digit PIN</label>
+                <div style={s.inputRow}>
+                  <Lock size={16} color={C.textMuted} style={s.iconLeft} />
+                  <input id="red-login-pin" type="password" inputMode="numeric" required maxLength={4} autoComplete="current-password"
+                    value={pin} onChange={e => setPin(e.target.value.replace(/[^0-9]/g, '').slice(0, 4))} style={s.input} />
+                </div>
+              </div>
+              {error && <div style={s.inlineError} role="alert"><AlertCircle size={14} />{error}</div>}
+              <button type="submit" style={s.primaryBtn} disabled={!identifier.trim() || pin.length !== 4 || loading}>
+                {loading ? <span style={s.inlineSpinner}><Spinner size={15} color="#fff" /> Signing in...</span> : 'Sign In with PIN'}
+              </button>
+              <Link to="/login?password=1" state={state} style={s.textAction}>Sign in with password</Link>
             </form>
           ) : step === 1 ? (
             <form onSubmit={handleNext} style={s.form}>
@@ -272,9 +312,10 @@ export default function LoginPage({ onBack }) {
             </form>
           )}
 
-          <div style={s.footerBar}>
+          {!redPin && <div style={s.footerBar}>
+            {!mfaChallenge && <div style={{ ...s.footerText, marginBottom: 8 }}>Operation R.E.D. <Link to="/login?red-pin=1" state={state} style={s.footerLink}>Sign In with PIN</Link></div>}
             <span style={s.footerText}>New here? <button type="button" onClick={() => setShowRequestModal(true)} style={s.footerLink}>Request Access from Admin</button></span>
-          </div>
+          </div>}
 
           {requestMessage && <div style={s.requestNote}>{requestMessage}</div>}
         </div>

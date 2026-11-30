@@ -263,6 +263,7 @@ describe('Operation R.E.D. onboarding', () => {
       '/auth/me': signedOut,
       [`POST /public/red/${path}/inspect`]: { ...team, kind },
       [`POST /public/red/${path}/accept`]: [session(person), 201],
+      'POST /auth/red-pin': session({ ...person, red_login_pin_configured: true }),
       '/red/team': { ...team, members: [{ ...leader, joined_at: '2026-11-23 10:00:00' }] },
       '/red/dashboard': progress,
       '/red/team/join-link': { id: 'join-id', status: 'Active', capacity: 4, used: 0, expires_at: '2099-12-01 10:00:00', path: joinPath },
@@ -302,6 +303,54 @@ describe('Operation R.E.D. onboarding', () => {
       expect(await screen.findByRole('heading', { name: 'My team', level: 1 })).toBeInTheDocument();
       expect(await screen.findByText(/Team led by Ada Leader/)).toBeInTheDocument();
     }
+    await user.click(screen.getByRole('button', { name: 'Account menu' }));
+    await user.click(screen.getByRole('button', { name: 'Set Up a Login PIN' }));
+    const setup = screen.getByRole('dialog', { name: 'Set Up a Login PIN' });
+    await user.type(within(setup).getByLabelText(/^Four-digit Login PIN/), '0372');
+    await user.type(within(setup).getByLabelText(/^Confirm PIN/), '0372');
+    await user.click(within(setup).getByRole('button', { name: 'Save PIN' }));
+    await waitFor(() => expect(setup).not.toBeInTheDocument());
+    expect(calls.find(call => call.path === '/auth/red-pin').body).toEqual({ pin: '0372', confirmPin: '0372' });
+    await user.click(screen.getByRole('button', { name: 'Account menu' }));
+    await user.click(screen.getByRole('button', { name: 'Change Login PIN' }));
+    const change = screen.getByRole('dialog', { name: 'Change Login PIN' });
+    expect(within(change).getByLabelText(/^Current Login PIN/)).toBeRequired();
+    await user.type(within(change).getByLabelText(/^Current Login PIN/), '0372');
+    await user.type(within(change).getByLabelText(/^New four-digit PIN/), '5129');
+    await user.type(within(change).getByLabelText(/^Confirm PIN/), '5129');
+    await user.click(within(change).getByRole('button', { name: 'Change PIN' }));
+    await waitFor(() => expect(change).not.toBeInTheDocument());
+    expect(calls.filter(call => call.path === '/auth/red-pin')[1].body).toEqual({ currentPin: '0372', pin: '5129', confirmPin: '5129' });
+  });
+
+  it.each([['leader', leader, 'Ada'], ['member', member, 'Bola']])('opens the correct %s dashboard from phone and PIN', async (_role, person, firstName) => {
+    let attempt = 0;
+    const calls = mockApi({
+      '/auth/me': signedOut,
+      'POST /auth/red-pin/login': () => {
+        attempt += 1;
+        if (attempt === 1) return [{ error: 'Incorrect phone number or PIN.' }, 401];
+        if (attempt === 2) return [{ error: 'Too many PIN attempts. Try again later.' }, 429];
+        return session({ ...person, red_login_pin_configured: true });
+      },
+      '/red/team': team,
+      '/red/dashboard': progress,
+    });
+    const user = userEvent.setup();
+    goto('/login');
+    render(<App />);
+    await user.click(await screen.findByRole('link', { name: 'Sign In with PIN' }));
+    await user.type(screen.getByLabelText('Phone number'), '+234 8012345678');
+    for (const [pin, message] of [['1357', 'Incorrect phone number or PIN.'], ['0372', 'Too many PIN attempts. Try again later.']]) {
+      await user.type(screen.getByLabelText('Four-digit PIN'), pin);
+      await user.click(screen.getByRole('button', { name: 'Sign In with PIN' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    }
+    await user.type(screen.getByLabelText('Four-digit PIN'), '0372');
+    await user.click(screen.getByRole('button', { name: 'Sign In with PIN' }));
+    expect(await screen.findByRole('heading', { name: new RegExp(`^Good (morning|afternoon|evening), ${firstName}$`) })).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/app/overview');
+    expect(calls.filter(call => call.path === '/auth/red-pin/login')[2].body).toEqual({ phone: '+234 8012345678', pin: '0372' });
   });
 
   it('records a decline without opening an account form', async () => {

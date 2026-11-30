@@ -23,9 +23,11 @@ function recentlyAuthenticated(profile, session, now = Date.now()) {
   return age >= 0 && age < RECENT_AUTH_MS && (!profile.mfa_enabled || Boolean(session.mfa_passed));
 }
 
-function credentialState(profile) {
+function credentialState(profile, method) {
+  const state = [profile.id, profile.role, profile.password_hash, Boolean(profile.mfa_enabled), profile.mfa_secret_enc, profile.deactivated_at];
+  if (method === 'red_pin') state.push(profile.red_login_pin_hash, profile.phone_login);
   return createHmac('sha256', deriveKey('quick-login-credential-state-v1'))
-    .update(JSON.stringify([profile.id, profile.role, profile.password_hash, Boolean(profile.mfa_enabled), profile.mfa_secret_enc, profile.deactivated_at]))
+    .update(JSON.stringify(state))
     .digest();
 }
 

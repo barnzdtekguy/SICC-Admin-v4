@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const h = require('./helpers');
 const { query } = require('../db');
+const totp = require('../lib/totp');
 
 const adminRoutes = '/red/leader-invites';
 const leaderInvite = '/public/red/leader-invites';
@@ -195,6 +196,77 @@ const privateChurchRoutes = {
   delete: ['/profiles/id', '/members/id', '/assignments/id'],
   put: ['/sms-config'],
 };
+
+test('leaders and members can enroll and sign in on another browser with a Login PIN', async () => {
+  const login = (agent, phone, pin, ip = '198.51.100.10') => h.api(agent, 'post', '/auth/red-pin/login', { phone, pin }).set('X-Forwarded-For', ip);
+  const save = (agent, pin, extra = {}) => h.api(agent, 'post', '/auth/red-pin', { pin, confirmPin: pin, ...extra });
+  assert.equal((await save(admin, '4168')).status, 403);
+
+  const legacyDuplicate = await h.makeUser('red_member');
+  await query('UPDATE profiles SET phone = ? WHERE id = ?', [leaderInfo.localPhone, legacyDuplicate.id]);
+  assert.equal((await save(leader, '4168')).status, 409);
+  await query('UPDATE profiles SET phone = NULL WHERE id = ?', [legacyDuplicate.id]);
+
+  const sessions = [];
+  for (const [agent, profile, pin] of [[leader, leaderInfo, '4168'], [member, memberInfo, '0372']]) {
+    assert.equal((await save(agent, pin, { confirmPin: '2391' })).status, 400);
+    assert.equal(dataOf(await save(agent, pin)).profile.red_login_pin_configured, true);
+    const [stored] = await query('SELECT red_login_pin_hash, quick_pin_hash FROM profiles WHERE id = ?', [profile.id]);
+    assert.match(stored.red_login_pin_hash, /^s1:/);
+    assert.equal(stored.quick_pin_hash, null);
+
+    const fresh = guest();
+    const localPhone = `0${profile.phone.slice(4)}`;
+    const signedIn = dataOf(await login(fresh, localPhone, pin));
+    assert.equal(signedIn.profile.id, profile.id);
+    assert.equal(signedIn.profile.role, profile.role);
+    assert.equal(signedIn.profile.red_login_pin_hash, undefined);
+    assert.deepEqual(signedIn.restrictions, []);
+    assert.equal(dataOf(await h.api(fresh, 'get', '/red/team')).id, team.id);
+    assert.equal(dataOf(await h.api(fresh, 'get', '/red/dashboard')).current, 0);
+    sessions.push(fresh);
+  }
+
+  await query('UPDATE profiles SET phone = ? WHERE id = ?', [leaderInfo.localPhone, legacyDuplicate.id]);
+  assert.equal((await login(guest(), leaderInfo.phone, '4168')).status, 401);
+  await query('UPDATE profiles SET phone = NULL WHERE id = ?', [legacyDuplicate.id]);
+  assert.equal((await save(leader, '7251')).status, 400);
+  assert.equal((await save(leader, '7251', { currentPin: '9999' })).status, 400);
+  assert.equal(dataOf(await save(leader, '7251', { currentPin: '4168' })).profile.red_login_pin_configured, true);
+  assert.equal((await h.api(sessions[0], 'get', '/auth/me')).status, 401);
+  assert.equal((await login(guest(), leaderInfo.phone, '4168')).status, 401);
+  assert.equal(dataOf(await login(guest(), leaderInfo.phone, '7251')).profile.id, leaderInfo.id);
+
+  const { secret } = dataOf(await h.api(leader, 'post', '/auth/mfa/setup', {}));
+  dataOf(await h.api(leader, 'post', '/auth/mfa/enable', { code: totp.hotp(secret, totp.stepFor()) }));
+  const withMfa = guest();
+  const challenged = await login(withMfa, leaderInfo.phone, '7251');
+  assert.equal(dataOf(challenged).mfa_required, true);
+  assert.equal(challenged.headers['set-cookie'], undefined);
+  const verified = dataOf(await h.api(withMfa, 'post', '/auth/mfa/verify', {
+    challenge: challenged.body.data.challenge, code: totp.hotp(secret, totp.stepFor() + 1),
+  }));
+  assert.equal(verified.profile.id, leaderInfo.id);
+  assert.equal(dataOf(await h.api(withMfa, 'get', '/red/team')).id, team.id);
+
+  const failures = await Promise.all(Array.from({ length: 5 }, (_, i) =>
+    login(guest(), i % 2 ? memberInfo.phone : `0${memberInfo.phone.slice(4)}`, '9999', `198.51.100.${20 + i}`)));
+  for (const attempt of failures) {
+    assert.equal(attempt.status, 401);
+    assert.equal(attempt.body.error, 'Incorrect phone number or PIN.');
+  }
+  assert.equal((await login(guest(), memberInfo.phone, '0372', '198.51.100.40')).status, 429);
+  assert.equal((await save(member, '7201', { currentPin: '0372' })).status, 429);
+
+  for (let i = 0; i < 20; i += 1) {
+    const failure = await login(guest(), `+234900002${String(i).padStart(4, '0')}`, '0000', '203.0.113.18');
+    assert.equal(failure.status, 401);
+  }
+  const blocked = await login(guest(), leaderInfo.phone, '7251', '203.0.113.18');
+  assert.equal(blocked.status, 429);
+  assert.equal(blocked.headers['set-cookie'], undefined);
+  assert.equal(dataOf(await login(guest(), leaderInfo.phone, '7251', '203.0.113.19')).mfa_required, true);
+});
 
 test('R.E.D. roles fail closed across the private church API and retain self-service', async () => {
   for (const [agent, role] of [[leader, 'red_leader'], [member, 'red_member']]) {

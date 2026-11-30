@@ -37,7 +37,7 @@ export async function apiRequest(path, options = {}) {
   }
 
   if (!response.ok) {
-    if (response.status === 401 && path !== '/auth/login' && path !== '/auth/mfa/verify' && path !== '/auth/me') {
+    if (response.status === 401 && !['/auth/login', '/auth/red-pin/login', '/auth/mfa/verify', '/auth/me'].includes(path)) {
       window.dispatchEvent(new CustomEvent('sicc:unauthorized', { detail: payload.error }));
     }
     throw new ApiError(payload.error || `Request failed (${response.status}).`, { status: response.status, code: payload.code, data: payload });

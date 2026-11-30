@@ -58,14 +58,14 @@ function Landing() {
 
 function Login() {
   const { isAuthenticated, quickAvailable, mfaChallenge, restrictions } = useAuth();
-  const navigate = useNavigate();
   const location = useLocation();
   const params = new URLSearchParams(location.search);
   const pinIntent = params.get('pin');
+  const redPin = params.get('red-pin') === '1';
   const settingsIntent = ['change', 'reset', 'trust'].includes(pinIntent) && !restrictions.includes('pin_setup');
   if (isAuthenticated) return <Navigate to={settingsIntent ? `/app/security?pin=${pinIntent}` : location.state?.from || '/app/overview'} replace />;
-  if (quickAvailable && !mfaChallenge && params.get('password') !== '1') return <PinUnlock />;
-  return <LoginPage onBack={() => navigate('/')} />;
+  if (quickAvailable && !mfaChallenge && !redPin && params.get('password') !== '1') return <PinUnlock />;
+  return <LoginPage key={redPin ? 'red-pin' : 'password'} redPin={redPin} />;
 }
 
 function Dashboard() {

@@ -142,9 +142,14 @@ function publicProfile(profile) {
   const {
     password_hash, mfa_secret_enc, mfa_pending_secret_enc, mfa_recovery_hashes, mfa_last_step, failed_logins, locked_until,
     quick_pin_hash: _pinHash, quick_pin_set_at: _pinSetAt, quick_pin_failures: _pinFailures, quick_pin_failure_at: _pinFailureAt,
+    red_login_pin_hash: redLoginPinHash,
     phone_login: _phoneLogin, red_phone_login: _redPhoneLogin, welcome_tour_done_at: _tourDoneAt, created_by_role: _creatorRole, ...safe
   } = profile;
-  return { ...safe, church_directory_access: canViewChurchDirectory(profile), mfa_enabled: Boolean(profile.mfa_enabled), must_change_password: Boolean(profile.must_change_password), is_active: Boolean(profile.is_active) };
+  return {
+    ...safe, church_directory_access: canViewChurchDirectory(profile), mfa_enabled: Boolean(profile.mfa_enabled),
+    must_change_password: Boolean(profile.must_change_password), is_active: Boolean(profile.is_active),
+    ...(can(profile.role, 'red.participate') && { red_login_pin_configured: Boolean(redLoginPinHash) }),
+  };
 }
 
 function errorHandler(error, req, res, _next) {

@@ -98,11 +98,9 @@ export function AuthProvider({ children }) {
     return () => window.removeEventListener('online', onOnline);
   }, [profile, restrictions.length]);
 
-  const login = async (identifier, password, _identifierType, rememberMe = false) => {
+  const signIn = async (path, body) => {
     try {
-      const value = String(identifier || '').trim();
-      if (!value) return { success: false, error: 'Please enter your email or username.' };
-      const result = await apiRequest('/auth/login', { method: 'POST', body: { identifier: value, password, rememberMe } });
+      const result = await apiRequest(path, { method: 'POST', body });
       if (result.mfa_required) { setMfaChallenge({ token: result.challenge, quick: false }); return { success: false, mfaRequired: true }; }
       setNotice(''); applySession(result);
       return { success: true };
@@ -110,6 +108,13 @@ export function AuthProvider({ children }) {
       return { success: false, error: error?.message || 'Unable to sign in. Please try again.' };
     }
   };
+
+  const login = async (identifier, password, _identifierType, rememberMe = false) => {
+    const value = String(identifier || '').trim();
+    if (!value) return { success: false, error: 'Please enter your email or username.' };
+    return signIn('/auth/login', { identifier: value, password, rememberMe });
+  };
+  const loginWithPin = (phone, pin) => signIn('/auth/red-pin/login', { phone, pin });
 
   const unlockPin = async pin => {
     const result = await unlockWithPin(pin);
@@ -157,7 +162,7 @@ export function AuthProvider({ children }) {
     user, profile, restrictions, sessionInfo, notice, mfaChallenge, loading, quickLogin, quickAvailable,
     showWelcomeTour, dismissWelcomeTour,
     isAuthenticated: !!user && !!profile,
-    login, unlockPin, verifyMfa, cancelMfa: () => setMfaChallenge(null), logout, refresh, applySession, clearNotice: () => setNotice(''),
+    login, loginWithPin, unlockPin, verifyMfa, cancelMfa: () => setMfaChallenge(null), logout, refresh, applySession, clearNotice: () => setNotice(''),
   }), [user, profile, restrictions, sessionInfo, notice, mfaChallenge, loading, logout, refresh, applySession, showWelcomeTour, dismissWelcomeTour, quickLogin, quickAvailable]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

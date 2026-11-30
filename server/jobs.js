@@ -42,6 +42,7 @@ async function tick() {
   try {
     await runOncePerDay('job.daily_digest', dailyDigest);
     await runOncePerDay('job.session_purge', purgeOldSessions);
+    await runOncePerDay('job.red_login_pin_attempt_purge', () => query('DELETE FROM red_login_pin_attempts WHERE expires_at <= UTC_TIMESTAMP()'));
   } catch (error) { console.error('[jobs] failed:', error.message); }
   try { await weeklyRedReminders(); }
   catch (error) { console.error('[jobs] R.E.D. reminders failed:', error.message); }

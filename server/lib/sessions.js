@@ -20,11 +20,11 @@ function resumeSession(userId, session) {
   return { ...session, token: signSession(userId, session.id, ttl), ttl };
 }
 
-async function createSession(profile, { remember = false, ip = null, userAgent = null, mfaPassed = false, quickDeviceId = null } = {}, connection = null) {
+async function createSession(profile, { remember = false, ip = null, userAgent = null, mfaPassed = false, quickDeviceId = null, fullAuth = true } = {}, connection = null) {
   const id = crypto.randomUUID();
   const ttl = remember ? config.session.rememberSeconds : config.session.ttlSeconds;
   const expires = new Date(Date.now() + ttl * 1000);
-  const full_auth_at = quickDeviceId ? null : sqlTime(Date.now());
+  const full_auth_at = quickDeviceId || !fullAuth ? null : sqlTime(Date.now());
   const sql = 'INSERT INTO sessions (id, user_id, remember, mfa_passed, ip, user_agent, expires_at, full_auth_at, quick_device_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)';
   const values = [id, profile.id, remember ? 1 : 0, mfaPassed ? 1 : 0, ip ? String(ip).slice(0, 64) : null, userAgent ? String(userAgent).slice(0, 255) : null, sqlTime(expires), full_auth_at, quickDeviceId];
   if (connection) await connection.execute(sql, values);
@@ -34,8 +34,11 @@ async function createSession(profile, { remember = false, ip = null, userAgent =
 
 const verifyToken = token => jwt.verify(token, config.jwtSecret, { algorithms: ['HS256'] });
 
-function signChallenge(profile, remember) {
-  return jwt.sign({ sub: profile.id, purpose: 'mfa', rem: remember ? 1 : 0, state: credentialState(profile).toString('base64url') }, config.jwtSecret, { algorithm: 'HS256', expiresIn: 300 });
+function signChallenge(profile, remember, method) {
+  return jwt.sign({
+    sub: profile.id, purpose: 'mfa', rem: remember ? 1 : 0, state: credentialState(profile, method).toString('base64url'),
+    ...(method && { method }),
+  }, config.jwtSecret, { algorithm: 'HS256', expiresIn: 300 });
 }
 function verifyChallenge(token) {
   const payload = jwt.verify(token, config.jwtSecret, { algorithms: ['HS256'] });

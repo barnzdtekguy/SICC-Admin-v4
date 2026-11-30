@@ -372,6 +372,18 @@ const migrations = [
       await addColumn('red_invite_responses', 'retry_session_id', 'CHAR(36) NULL');
     },
   },
+  {
+    id: '019_red_login_pin',
+    up: async () => {
+      await addColumn('profiles', 'red_login_pin_hash', 'VARCHAR(128) NULL');
+      await rawQuery(`CREATE TABLE IF NOT EXISTS red_login_pin_attempts (
+        phone_hash BINARY(32) PRIMARY KEY,
+        failures TINYINT UNSIGNED NOT NULL DEFAULT 0,
+        expires_at DATETIME NOT NULL,
+        INDEX red_login_pin_attempts_expiry (expires_at)
+      ) ENGINE=InnoDB`);
+    },
+  },
 ];
 
 // Belt and braces: block edits/deletes of audit rows at the database level where the host allows triggers.

@@ -29,13 +29,15 @@ async function hashPin(id, pin) {
   return `s1:${salt.toString('base64url')}:${hash.toString('base64url')}`;
 }
 
-async function verifyPin(profile, pin) {
-  if (!isPin(pin) || !profile.quick_pin_hash) return false;
-  const [version, salt, hash] = profile.quick_pin_hash.split(':');
+async function verifyPinHash(id, pin, encoded) {
+  if (!isPin(pin) || !encoded) return false;
+  const [version, salt, hash] = encoded.split(':');
   if (version !== 's1' || !salt || !hash) return false;
   const expected = Buffer.from(hash, 'base64url');
-  return expected.length === 32 && crypto.timingSafeEqual(expected, await stretchPin(profile.id, pin, Buffer.from(salt, 'base64url')));
+  return expected.length === 32 && crypto.timingSafeEqual(expected, await stretchPin(id, pin, Buffer.from(salt, 'base64url')));
 }
+
+const verifyPin = (profile, pin) => verifyPinHash(profile.id, pin, profile.quick_pin_hash);
 
 function validatePublicKey(value) {
   if (typeof value !== 'string' || !/^[A-Za-z0-9_-]{100,171}$/.test(value)) return null;
@@ -69,4 +71,4 @@ function usableDevice(profile, device, now = Date.now()) {
 const challengeExpires = purpose => sqlTime(Date.now() + (purpose === 'pin' ? 90 : 300) * 1000);
 
 module.exports = { DEVICE_COOKIE, DEVICE_TTL, ATTEMPT_WINDOW, DEVICE_LIMIT, ACCOUNT_LIMIT, makeSecret, digestToken, isPin,
-  hashPin, verifyPin, validatePublicKey, validProof, attemptsSince, usableDevice, challengeExpires };
+  hashPin, verifyPin, verifyPinHash, validatePublicKey, validProof, attemptsSince, usableDevice, challengeExpires };
