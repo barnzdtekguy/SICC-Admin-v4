@@ -79,7 +79,7 @@ const DOCK = {
   [ROLES.BISHOP]: ['members', 'programmes', 'reports'],
   [ROLES.DEPARTMENT_LEADER]: ['deptMembers', 'attendance', 'reports'],
   [ROLES.KDF_COORDINATOR]: ['kdfMembers', 'followup', 'reports'],
-  [ROLES.RED_LEADER]: ['red-souls', 'red-add', 'red-board', 'red-join'],
+  [ROLES.RED_LEADER]: ['red-souls', 'red-add', 'red-join'],
   [ROLES.RED_MEMBER]: ['red-souls', 'red-add', 'red-board'],
 };
 
@@ -269,7 +269,7 @@ export default function Layout({ activeTab, setActiveTab, mobile, children }) {
         </main>
 
         {mobile && (
-          <nav className={`app-dock no-print${role === ROLES.RED_LEADER ? ' app-dock-red-leader' : ''}`} aria-label={`${roleLabel} mobile navigation`}>
+          <nav className="app-dock no-print" aria-label={`${roleLabel} mobile navigation`}>
             {dockKeys.map((key, index) => {
               const page = nav.find(item => item.key === key);
               const center = index === 2;

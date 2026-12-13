@@ -292,10 +292,14 @@ describe('Operation R.E.D. onboarding', () => {
     if (kind === 'leader') {
       expect(await screen.findByRole('heading', { name: 'Team roster' })).toBeInTheDocument();
       const dock = within(screen.getByRole('navigation', { name: /mobile navigation/i }));
+      expect(dock.getByRole('button', { name: 'Add soul' })).toHaveClass('app-dock-center');
+      expect(dock.queryByRole('button', { name: 'Teams' })).toBeNull();
       await user.click(dock.getByRole('button', { name: 'Join link' }));
       await user.click(await screen.findByRole('button', { name: 'Copy link' }));
       expect(navigator.clipboard.writeText).toHaveBeenCalledWith(new URL(joinPath, window.location.origin).href);
       expect(await screen.findByText('Link copied.')).toBeInTheDocument();
+      await user.click(dock.getByRole('button', { name: 'More' }));
+      expect(within(await screen.findByRole('dialog', { name: 'More pages' })).getByRole('button', { name: 'Teams Board' })).toBeInTheDocument();
     } else {
       expect(screen.queryByRole('heading', { name: 'Team roster' })).toBeNull();
       await user.click(await screen.findByRole('button', { name: /team size/i }));
