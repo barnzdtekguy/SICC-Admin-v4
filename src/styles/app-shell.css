@@ -156,6 +156,7 @@
     background: var(--glass-solid);
     box-shadow: var(--glass-shadow);
   }
+  .app-dock-red-leader { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .app-dock button {
     display: grid;
     justify-items: center;
