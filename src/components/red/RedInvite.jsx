@@ -32,7 +32,7 @@ function Invitation({ kind, token }) {
   const retryToken = useRef(null);
 
   useEffect(() => {
-    document.title = 'Operation R.E.D. · SICC Admin';
+    document.title = 'Operation R.E.D. · Love Revolution App';
     if (!validKind || !/^[\w-]{43}$/.test(token)) {
       setStage('unavailable');
       return undefined;

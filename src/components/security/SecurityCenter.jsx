@@ -65,7 +65,7 @@ export function MfaSetup({ onDone }) {
   };
   const finish = async () => { await refresh(); toast.success('Two-step verification is on.'); onDone?.(); };
   const text = codes.join('\n');
-  const download = () => { const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([`SICC Admin recovery codes\nKeep these somewhere safe. Each code works once.\n\n${text}\n`], { type: 'text/plain' })), download: 'sicc-recovery-codes.txt' }); a.click(); };
+  const download = () => { const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([`Love Revolution App recovery codes\nKeep these somewhere safe. Each code works once.\n\n${text}\n`], { type: 'text/plain' })), download: 'love-revolution-recovery-codes.txt' }); a.click(); };
 
   if (stage === 'intro') return (
     <div style={{ display: 'grid', gap: 14, maxWidth: 520 }}>
@@ -167,7 +167,7 @@ export default function SecurityCenter() {
       <Panel title="Notifications & app">
         <div style={{ display: 'grid', gap: 12 }}>
           <div><PushToggle /></div>
-          {installable && !isStandalone() && <div><Btn variant="outline" color={C.info} onClick={promptInstall}><Download size={14} aria-hidden /> Install SICC Admin on this device</Btn></div>}
+          {installable && !isStandalone() && <div><Btn variant="outline" color={C.info} onClick={promptInstall}><Download size={14} aria-hidden /> Install Love Revolution App on this device</Btn></div>}
         </div>
       </Panel>
       <Panel title="Appearance">

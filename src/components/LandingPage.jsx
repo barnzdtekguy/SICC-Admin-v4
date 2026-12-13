@@ -259,7 +259,7 @@ export default function LandingPage({ onEnter }) {
       }}>
         <a href="/" style={{ display: 'flex', alignItems: 'center', gap: 10, textDecoration: 'none' }}>
        <img src="/salem-logo.png" alt="SICC" style={{ width: 36, height: 36, objectFit: 'contain', mixBlendMode: 'screen' }} />
-       <span className="serif" style={{ fontSize: 16, color: C.white, fontWeight: 400, letterSpacing: '0.01em' }}>SICC Admin</span>
+       <span className="serif" style={{ fontSize: 16, color: C.white, fontWeight: 400, letterSpacing: '0.01em' }}>Love Revolution App</span>
         </a>
 
         {/* desktop links */}
@@ -667,7 +667,7 @@ export default function LandingPage({ onEnter }) {
           <img src="/salem-logo.png" alt="" style={{ width: 28, height: 28, objectFit: 'contain', mixBlendMode: 'screen' }} />
           <span className="serif" style={{ fontSize: 14, color: 'rgba(255,255,255,.5)', fontWeight: 400 }}>Salem International Christian Centre</span>
         </div>
-        <span style={{ fontSize: 12, color: 'rgba(255,255,255,.3)' }}>SICC Admin Portal | For internal use only</span>
+        <span style={{ fontSize: 12, color: 'rgba(255,255,255,.3)' }}>Love Revolution App | For internal use only</span>
       </footer>
     </div>
   );

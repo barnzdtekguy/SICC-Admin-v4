@@ -447,7 +447,7 @@ function Settings_() {
       </Panel>
       <Panel title="System Information">
         <InfoRow icon={<Building2 size={14} />} label="Church Name" value="Salem International Christian Centre" />
-        <InfoRow icon={<ClipboardList size={14} />} label="App Name" value="SICC Admin" />
+        <InfoRow icon={<ClipboardList size={14} />} label="App Name" value="Love Revolution App" />
         <InfoRow icon={<MapPin size={14} />} label="KDF Areas" value={`${KDF_AREAS.length} areas loaded`} color={C.gold} />
         <InfoRow icon={<Building2 size={14} />} label="Departments" value={`${DEPARTMENTS.length} departments`} color={C.gold} />
         <InfoRow icon={<Phone size={14} />} label="SMS Provider" value="BulkSMSNigeria.com" />

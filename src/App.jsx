@@ -27,6 +27,7 @@ const Insights = lazy(() => import('./components/governance/Insights'));
 const RedAdmin = lazy(() => import('./components/red/RedAdmin'));
 const RedTeam = lazy(() => import('./components/red/RedTeam'));
 const RedInvite = lazy(() => import('./components/red/RedInvite'));
+const RedRosterSignIn = lazy(() => import('./components/red/RedRosterSignIn'));
 const RedCampaign = lazy(() => import('./components/red/RedCampaign'));
 
 const EXTRA_SCREENS = { security: SecurityCenter, approvals: Approvals, audit: AuditCenter, insights: Insights, red: RedAdmin };
@@ -40,9 +41,9 @@ function subscribeToPhoneLayout(onChange) {
 
 function Splash() {
   return (
-    <div role="status" aria-label="Loading SICC Admin" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: C.navy }}>
+    <div role="status" aria-label="Loading Love Revolution App" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: C.navy }}>
       <img src="/salem-logo.png" alt="" width="84" height="84" style={{ objectFit: 'contain', marginBottom: 22 }} />
-      <div className="display" style={{ fontSize: 26, color: 'var(--nav-ink)', marginBottom: 16 }}>SICC Admin</div>
+      <div className="display" style={{ fontSize: 26, color: 'var(--nav-ink)', marginBottom: 16 }}>Love Revolution App</div>
       <div style={{ width: 180, height: 3, background: 'var(--nav-line)', borderRadius: 2, overflow: 'hidden' }}><div style={{ height: '100%', width: '25%', background: C.gold, borderRadius: 2, animation: 'load 1.5s ease-in-out infinite' }} /></div>
     </div>
   );
@@ -120,6 +121,7 @@ function AppRoutes() {
         <Route path="/" element={<Landing />} />
         <Route path="/login" element={<Login />} />
         <Route path="/red/invite/:kind" element={<RedInvite />} />
+        <Route path="/red/roster/:kind" element={<RedRosterSignIn />} />
         <Route path="/app" element={<Dashboard />} />
         <Route path="/app/:tab" element={<Dashboard />} />
         <Route path="/app/:tab/:memberId" element={<Dashboard />} />

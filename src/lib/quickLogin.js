@@ -14,7 +14,7 @@ function openDatabase() {
     request.onupgradeneeded = () => request.result.createObjectStore(STORE);
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
-    request.onblocked = () => reject(new Error('Close other SICC Admin tabs and try again.'));
+    request.onblocked = () => reject(new Error('Close other Love Revolution App tabs and try again.'));
   });
 }
 

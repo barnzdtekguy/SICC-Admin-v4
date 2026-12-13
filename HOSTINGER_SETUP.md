@@ -1,6 +1,6 @@
 # Hostinger setup (v4)
 
-SICC Admin is one Node.js application (API + website) with a MySQL/MariaDB database. It needs a Hostinger plan with Node.js apps (Business or Cloud).
+Love Revolution App is one Node.js application (API + website) with a MySQL/MariaDB database. It needs a Hostinger plan with Node.js apps (Business or Cloud).
 
 ## 1. Create the database
 1. hPanel → **Databases → MySQL**: create a database and a user. Note the full names Hostinger shows (they carry a prefix).

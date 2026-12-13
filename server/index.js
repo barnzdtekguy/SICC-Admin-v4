@@ -12,7 +12,7 @@ async function main() {
   await migrate();
   await bootstrapAdmin();
   const app = createApp();
-  const server = app.listen(config.port, () => console.info(`SICC Admin listening on :${config.port} (${config.env})`));
+  const server = app.listen(config.port, () => console.info(`Love Revolution App listening on :${config.port} (${config.env})`));
   const stopJobs = startJobs();
   const shutdown = signal => { console.info(`${signal} received, shutting down`); stopJobs(); server.close(() => process.exit(0)); setTimeout(() => process.exit(1), 10000).unref(); };
   process.on('SIGTERM', () => shutdown('SIGTERM'));

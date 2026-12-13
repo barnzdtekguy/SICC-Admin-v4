@@ -155,7 +155,7 @@ async function teamSummary(team, conn = null) {
   const [leader] = await run(conn, 'SELECT name FROM profiles WHERE id = ?', [team.leader_id]);
   return {
     id: team.id, leader_name: leader.name, joined: await countJoined(conn, team.id),
-    seat_limit: team.seat_limit, deactivated_at: team.deactivated_at,
+    seat_limit: team.seat_limit, deactivated_at: team.deactivated_at, roster_team_id: team.roster_team_id,
   };
 }
 

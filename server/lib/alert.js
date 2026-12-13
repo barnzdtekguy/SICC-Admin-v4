@@ -12,7 +12,7 @@ async function alert(kind, message, { throttleMs = 300000 } = {}) {
   try {
     await fetch(config.alertWebhook, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: `SICC Admin [${kind}] ${message}`, content: `SICC Admin [${kind}] ${message}` }),
+      body: JSON.stringify({ text: `Love Revolution App [${kind}] ${message}`, content: `Love Revolution App [${kind}] ${message}` }),
       signal: AbortSignal.timeout(5000),
     });
   } catch (error) { console.error('Alert webhook failed:', error.message); }

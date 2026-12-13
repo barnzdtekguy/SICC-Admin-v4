@@ -2,7 +2,7 @@
   "name": "sicc-admin",
   "version": "4.0.0",
   "private": true,
-  "description": "SICC Admin: secure church administration portal for Salem International Christian Centre",
+  "description": "Love Revolution App: Salem International Christian Centre",
   "engines": {
     "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
   },
@@ -23,6 +23,7 @@
     "test:smoke": "node scripts/tests/smoke.mjs",
     "find-duplicates": "node server/scripts/find-duplicates.js",
     "import-members": "node server/scripts/import-member-register.js",
+    "import-red-roster": "node server/scripts/import-red-roster.js",
     "smoke": "node scripts/smoke.mjs"
   },
   "dependencies": {

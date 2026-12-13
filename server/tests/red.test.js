@@ -155,7 +155,7 @@ test('join belongs to the link’s team, rotation invalidates the old link, and 
   assert.equal(memberInfo.email, null);
   assert.equal(dataOf(await h.api(member, 'get', '/red/dashboard')).current, 0);
   assert.deepEqual(dataOf(await h.api(member, 'get', '/red/team')), {
-    id: team.id, leader_name: leaderInfo.name, joined: 2, seat_limit: 5, deactivated_at: null,
+    id: team.id, leader_name: leaderInfo.name, joined: 2, seat_limit: 5, deactivated_at: null, roster_team_id: null,
   });
   const retryAsGuest = await accept(guest(), teamInvite, token, { ...fields, retry_token: crypto.randomUUID() });
   assert.equal(retryAsGuest.status, 409);
@@ -266,6 +266,94 @@ test('leaders and members can enroll and sign in on another browser with a Login
   assert.equal(blocked.status, 429);
   assert.equal(blocked.headers['set-cookie'], undefined);
   assert.equal(dataOf(await login(guest(), leaderInfo.phone, '7251', '203.0.113.19')).mfa_required, true);
+});
+
+test('approved roster links bind leaders and members to their teams and support phone-less members', async () => {
+  const teams = [
+    { id: crypto.randomUUID(), name: `Roster Team A ${h.uniq()}`, leader: `Roster Leader A ${h.uniq()}`, phone: newPhone() },
+    { id: crypto.randomUUID(), name: `Roster Team B ${h.uniq()}`, leader: `Roster Leader B ${h.uniq()}`, phone: newPhone() },
+  ];
+  for (const [index, item] of teams.entries()) {
+    const now = new Date().toISOString().slice(0, 19).replace('T', ' ');
+    await query(`INSERT INTO red_roster_teams
+      (id, source_key, name, review_status, created_at, updated_at) VALUES (?, ?, ?, 'ready', ?, ?)`,
+    [item.id, `test:${h.uniq()}`, item.name, now, now]);
+    item.leaderId = crypto.randomUUID();
+    item.memberId = index === 0 ? crypto.randomUUID() : null;
+    await query(`INSERT INTO red_roster_entries
+      (id, source_key, roster_team_id, full_name, normalized_name, phone, phone_login, role, review_status, review_reasons, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, 'leader', 'ready', JSON_ARRAY(), ?, ?)`,
+    [item.leaderId, `test:${h.uniq()}`, item.id, item.leader, item.leader.toLocaleLowerCase('en-NG'), item.phone,
+      `+234${item.phone.slice(1)}`, now, now]);
+    if (item.memberId) {
+      item.member = `Phone-less Member ${h.uniq()}`;
+      await query(`INSERT INTO red_roster_entries
+        (id, source_key, roster_team_id, full_name, normalized_name, role, review_status, review_reasons, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, 'member', 'ready', JSON_ARRAY(), ?, ?)`,
+      [item.memberId, `test:${h.uniq()}`, item.id, item.member, item.member.toLocaleLowerCase('en-NG'), now, now]);
+    }
+  }
+
+  const leaderLink = dataOf(await h.api(admin, 'get', '/red/leader-link'));
+  const leaderToken = tokenOf(leaderLink);
+  assert.equal(leaderLink.path, `/red/roster/leader#${leaderToken}`);
+  const leaderAgents = [];
+  for (const [index, item] of teams.entries()) {
+    const code = dataOf(await h.api(admin, 'post', `/red/roster/${item.leaderId}/activation-code`, {}), 201);
+    const agent = guest();
+    const activated = dataOf(await h.api(agent, 'post', '/public/red/roster/leader/activate', {
+      token: leaderToken, name: item.leader, phone: `+234${item.phone.slice(1)}`,
+      activation_code: code.code, pin: `31${index}7`, confirm_pin: `31${index}7`,
+    }), 201);
+    assert.equal(activated.profile.role, 'red_leader');
+    assert.equal(activated.profile.name, item.leader);
+    item.profileId = activated.profile.id;
+    leaderAgents.push(agent);
+  }
+
+  const firstLeader = leaderAgents[0];
+  const teamLink = dataOf(await h.api(firstLeader, 'get', '/red/team/roster-link'));
+  const sameTeamLink = dataOf(await h.api(firstLeader, 'get', '/red/team/roster-link'));
+  assert.equal(teamLink.path, sameTeamLink.path);
+  assert.equal(teamLink.path, `/red/roster/member#${tokenOf(teamLink)}`);
+  const code = dataOf(await h.api(firstLeader, 'post', `/red/team/roster/${teams[0].memberId}/activation-code`, {}), 201);
+  const memberAgent = guest();
+  const activatedMember = dataOf(await h.api(memberAgent, 'post', '/public/red/roster/member/activate', {
+    token: tokenOf(teamLink), name: teams[0].member, phone: '', activation_code: code.code, pin: '8642', confirm_pin: '8642',
+  }), 201);
+  assert.equal(activatedMember.profile.role, 'red_member');
+  assert.equal(activatedMember.profile.phone, null);
+  assert.equal(dataOf(await h.api(memberAgent, 'get', '/red/dashboard')).current, 0);
+
+  const repeatLogin = guest();
+  const repeated = dataOf(await h.api(repeatLogin, 'post', '/public/red/roster/member/login', {
+    token: tokenOf(teamLink), name: teams[0].member, phone: '', pin: '8642',
+  }));
+  assert.equal(repeated.profile.id, activatedMember.profile.id);
+  assert.equal(dataOf(await h.api(repeatLogin, 'get', '/red/dashboard')).current, 0);
+
+  const wrongTeam = await h.api(guest(), 'post', '/public/red/roster/member/login', {
+    token: tokenOf(dataOf(await h.api(leaderAgents[1], 'get', '/red/team/roster-link'))),
+    name: teams[0].member, phone: '', pin: '8642',
+  });
+  assert.equal(wrongTeam.status, 403);
+  assert.equal(wrongTeam.body.error, 'You do not belong to this team.');
+
+  const [beforeMfa] = await query('SELECT COUNT(*) AS count FROM sessions WHERE user_id = ?', [teams[0].profileId]);
+  const { secret } = dataOf(await h.api(firstLeader, 'post', '/auth/mfa/setup', {}));
+  dataOf(await h.api(firstLeader, 'post', '/auth/mfa/enable', { code: totp.hotp(secret, totp.stepFor()) }));
+  const challengeAgent = guest();
+  const challenge = await h.api(challengeAgent, 'post', '/public/red/roster/leader/login', {
+    token: leaderToken, name: teams[0].leader, phone: teams[0].phone, pin: '3107',
+  });
+  assert.equal(dataOf(challenge).mfa_required, true);
+  assert.equal(challenge.headers['set-cookie'], undefined);
+  const [afterMfa] = await query('SELECT COUNT(*) AS count FROM sessions WHERE user_id = ?', [teams[0].profileId]);
+  assert.equal(Number(afterMfa.count), Number(beforeMfa.count));
+  const verified = dataOf(await h.api(challengeAgent, 'post', '/auth/mfa/verify', {
+    challenge: challenge.body.data.challenge, code: totp.hotp(secret, totp.stepFor() + 1),
+  }));
+  assert.equal(verified.profile.id, teams[0].profileId);
 });
 
 test('R.E.D. roles fail closed across the private church API and retain self-service', async () => {

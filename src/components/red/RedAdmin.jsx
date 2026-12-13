@@ -154,6 +154,116 @@ function LeaderInvitations({ defaultCapacity, initialId }) {
   );
 }
 
+function RosterReview() {
+  const [roster, setRoster] = useState(null);
+  const [leaderLink, setLeaderLink] = useState(null);
+  const [leaderLinkCopied, setLeaderLinkCopied] = useState(false);
+  const [code, setCode] = useState(null);
+  const [error, setError] = useState(null);
+  const [pending, setPending] = useState('');
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let mounted = true;
+    apiRequest('/red/roster').then(data => { if (mounted) setRoster(data); })
+      .catch(problem => { if (mounted) setError(problem); });
+    return () => { mounted = false; };
+  }, [attempt]);
+
+  const loadLeaderLink = async () => {
+    setPending('leader-link');
+    setError(null);
+    try {
+      const link = await apiRequest('/red/leader-link');
+      setLeaderLink(link);
+      await navigator.clipboard.writeText(new URL(link.path, window.location.origin).href);
+      setLeaderLinkCopied(true);
+    }
+    catch (problem) { setError(problem); }
+    finally { setPending(''); }
+  };
+
+  const issueCode = async entry => {
+    setPending(entry.id);
+    setError(null);
+    setCode(null);
+    try {
+      const issued = await apiRequest(`/red/roster/${encodeURIComponent(entry.id)}/activation-code`, { method: 'POST', body: {} });
+      setCode({ ...issued, name: entry.full_name });
+      setAttempt(value => value + 1);
+    } catch (problem) { setError(problem); }
+    finally { setPending(''); }
+  };
+
+  const resolveEntry = async (entry, form) => {
+    setPending(entry.id);
+    setError(null);
+    try {
+      await apiRequest(`/red/roster/${encodeURIComponent(entry.id)}`, {
+        method: 'PATCH', body: { name: form.name, phone: form.phone, role: form.role },
+      });
+      setAttempt(value => value + 1);
+    } catch (problem) { setError(problem); }
+    finally { setPending(''); }
+  };
+
+  if (error && !roster) return <RedProblem error={error} retry={() => { setError(null); setAttempt(value => value + 1); }} />;
+  if (!roster) return <RedLoading>Loading approved roster…</RedLoading>;
+  return (
+    <div className="red-stack">
+      <Panel title="Reusable leader sign-in link">
+        <div className="red-stack">
+          <p>Share the same link with all rostered team leaders. Each leader activates with a private one-time code and sets a PIN.</p>
+          {leaderLinkCopied && <Alert type="success" message="Leader sign-in link copied." />}
+          {leaderLink?.path && <ShareLink path={leaderLink.path} message="Use this link to access your Operation R.E.D. team." />}
+          <div className="red-actions"><Btn loading={pending === 'leader-link'} onClick={loadLeaderLink}>Copy Leader Sign-In Link</Btn></div>
+        </div>
+      </Panel>
+      {code && <Alert type="success" message={`One-time activation code for ${code.name}: ${code.code}. Share privately; it expires in 24 hours.`} />}
+      {error && <Alert type="error" message={error.message} />}
+      {roster.teams.map(team => (
+        <Panel key={team.id} title={`Team ${team.name}`}>
+          <p>{team.review_status === 'review' ? 'Team lead or roster details need review.' : `${team.leader_name || 'Leader not activated'} · ${team.active_team_id ? 'Team active' : 'Not activated'}`}</p>
+          <ul className="red-list">
+            {roster.entries.filter(entry => entry.roster_team_id === team.id).map(entry => (
+              <li key={entry.id}>
+                <div>
+                  <strong>{entry.full_name || 'Name missing'}</strong>
+                  <p>{entry.role === 'leader' ? 'Team leader' : 'Member'} · {entry.phone || 'No phone on roster'}</p>
+                  <small>{entry.linked_profile_id ? 'Account linked' : entry.review_status === 'review' ? `Needs review: ${(entry.review_reasons || []).join(', ')}` : 'Not activated'}</small>
+                </div>
+                {entry.review_status === 'review' && !entry.linked_profile_id ? (
+                  <RosterEntryReview key={`${entry.id}-${attempt}`} entry={entry} pending={pending === entry.id} onSave={resolveEntry} />
+                ) : !entry.linked_profile_id && (
+                  <Btn size="sm" variant="outline" loading={pending === entry.id} onClick={() => issueCode(entry)}>
+                    Issue activation code
+                  </Btn>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      ))}
+    </div>
+  );
+}
+
+function RosterEntryReview({ entry, pending, onSave }) {
+  const [name, setName] = useState(entry.full_name);
+  const [phone, setPhone] = useState(entry.phone || '');
+  const [role, setRole] = useState(entry.role);
+  return (
+    <form className="red-actions" onSubmit={event => { event.preventDefault(); onSave(entry, { name, phone, role }); }}>
+      <Input label="Corrected name" value={name} onChange={setName} maxLength={160} required disabled={pending} />
+      <Input label="Phone (optional)" type="tel" value={phone} onChange={setPhone} maxLength={40} disabled={pending} />
+      <Select label="Roster role" value={role} onChange={setRole} options={[
+        { value: 'leader', label: 'Team leader' }, { value: 'member', label: 'Member' },
+      ]} required disabled={pending} />
+      <Btn size="sm" loading={pending}>Resolve for sign-in</Btn>
+    </form>
+  );
+}
+
 export default function RedAdmin() {
   const [search, setSearch] = useSearchParams();
   const invite = search.get('invite');
@@ -173,14 +283,22 @@ export default function RedAdmin() {
   const selectMode = view => setSearch(view === 'live' ? {} : { view });
   const navigation = (
     <nav className="red-actions" aria-label="Operation R.E.D. management">
-      {[['live', 'Live teams'], ['invitations', 'Leader invitations'], ['settings', 'Campaign settings']].map(([view, label]) => (
+      {[['live', 'Live teams'], ['invitations', 'Leader invitations'], ['roster', 'Approved roster'], ['settings', 'Campaign settings']].map(([view, label]) => (
         <Btn key={view} variant={mode === view ? 'solid' : 'outline'} onClick={() => selectMode(view)}>{label}</Btn>
       ))}
     </nav>
   );
   return (
     <div className="red-page">
-      {team ? <CommandTeam key={team} id={team} onBack={() => selectMode('live')} /> : mode === 'invitations' || mode === 'settings' ? (
+      {team ? <CommandTeam key={team} id={team} onBack={() => selectMode('live')} /> : mode === 'roster' ? (
+        <>
+          <RedHero title="Operation R.E.D. roster">
+            <p>Uncertain or conflicting records stay blocked until an administrator resolves them.</p>
+          </RedHero>
+          {navigation}
+          <RosterReview />
+        </>
+      ) : mode === 'invitations' || mode === 'settings' ? (
         <>
           <RedHero title="Operation R.E.D.">
             <p>Campaign start {dateLabel(settings.campaign_start)} · Final report opens {dateLabel(settings.final_report_opens)}</p>

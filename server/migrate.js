@@ -384,6 +384,74 @@ const migrations = [
       ) ENGINE=InnoDB`);
     },
   },
+  {
+    id: '020_red_roster',
+    up: async () => {
+      await rawQuery(`CREATE TABLE IF NOT EXISTS red_roster_teams (
+        id CHAR(36) PRIMARY KEY,
+        source_key VARCHAR(40) NOT NULL UNIQUE,
+        name VARCHAR(160) NOT NULL,
+        review_status ENUM('ready', 'review') NOT NULL DEFAULT 'ready',
+        review_reasons JSON NULL,
+        created_at DATETIME NOT NULL,
+        updated_at DATETIME NOT NULL
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+      await rawQuery(`CREATE TABLE IF NOT EXISTS red_roster_entries (
+        id CHAR(36) PRIMARY KEY,
+        source_key VARCHAR(80) NOT NULL UNIQUE,
+        roster_team_id CHAR(36) NOT NULL,
+        full_name VARCHAR(160) NOT NULL,
+        normalized_name VARCHAR(160) NOT NULL,
+        prefix VARCHAR(40) NULL,
+        phone VARCHAR(40) NULL,
+        phone_login VARCHAR(20) NULL,
+        role ENUM('leader', 'member') NOT NULL,
+        review_status ENUM('ready', 'review') NOT NULL DEFAULT 'ready',
+        review_reasons JSON NULL,
+        linked_profile_id CHAR(36) NULL UNIQUE,
+        created_at DATETIME NOT NULL,
+        updated_at DATETIME NOT NULL,
+        INDEX red_roster_team_role_idx (roster_team_id, role, review_status),
+        INDEX red_roster_phone_idx (phone_login),
+        CONSTRAINT red_roster_entry_team_fk FOREIGN KEY (roster_team_id) REFERENCES red_roster_teams(id),
+        CONSTRAINT red_roster_entry_profile_fk FOREIGN KEY (linked_profile_id) REFERENCES profiles(id) ON DELETE SET NULL
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+      await rawQuery(`CREATE TABLE IF NOT EXISTS red_roster_activation_codes (
+        id CHAR(36) PRIMARY KEY,
+        roster_entry_id CHAR(36) NOT NULL,
+        code_hash BINARY(32) NOT NULL UNIQUE,
+        created_by CHAR(36) NOT NULL,
+        created_at DATETIME NOT NULL,
+        expires_at DATETIME NOT NULL,
+        used_at DATETIME NULL,
+        INDEX red_roster_activation_entry_idx (roster_entry_id, used_at, expires_at),
+        CONSTRAINT red_roster_activation_entry_fk FOREIGN KEY (roster_entry_id) REFERENCES red_roster_entries(id),
+        CONSTRAINT red_roster_activation_creator_fk FOREIGN KEY (created_by) REFERENCES profiles(id)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+      await rawQuery(`CREATE TABLE IF NOT EXISTS red_roster_access_links (
+        id CHAR(36) PRIMARY KEY,
+        kind ENUM('leader', 'team') NOT NULL,
+        scope_id CHAR(36) NOT NULL,
+        roster_team_id CHAR(36) NULL,
+        token_hash BINARY(32) NOT NULL UNIQUE,
+        created_by CHAR(36) NOT NULL,
+        created_at DATETIME NOT NULL,
+        revoked_at DATETIME NULL,
+        INDEX red_roster_link_team_idx (roster_team_id, kind, revoked_at),
+        UNIQUE INDEX red_roster_link_scope_uq (scope_id, revoked_at),
+        CONSTRAINT red_roster_link_team_fk FOREIGN KEY (roster_team_id) REFERENCES red_roster_teams(id),
+        CONSTRAINT red_roster_link_creator_fk FOREIGN KEY (created_by) REFERENCES profiles(id)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+      await rawQuery(`CREATE TABLE IF NOT EXISTS red_roster_login_attempts (
+        identity_hash BINARY(32) PRIMARY KEY,
+        failures TINYINT UNSIGNED NOT NULL DEFAULT 0,
+        expires_at DATETIME NOT NULL,
+        INDEX red_roster_login_attempt_expiry_idx (expires_at)
+      ) ENGINE=InnoDB`);
+      await addColumn('red_teams', 'roster_team_id', 'CHAR(36) NULL');
+      await addIndex('red_teams', 'red_teams_roster_team_uq', 'roster_team_id', { unique: true, tolerant: true });
+    },
+  },
 ];
 
 // Belt and braces: block edits/deletes of audit rows at the database level where the host allows triggers.

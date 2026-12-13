@@ -52,7 +52,7 @@ export function welcomeTourSteps(navigation, dockKeys, role, mobile) {
 
   return [
     {
-      id: 'home', target: 'page-overview', title: 'Welcome to SICC Admin',
+      id: 'home', target: 'page-overview', title: 'Welcome to Love Revolution App',
       text: red
         ? 'Home shows your Operation R.E.D. dashboard. See how many souls you’ve recorded and how you’re progressing toward your monthly target.'
         : 'Home shows the information and tasks for your role. Use it to see what needs attention and get back to your daily work.',

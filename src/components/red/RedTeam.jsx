@@ -12,6 +12,8 @@ export default function RedTeam({ activeTab, setActiveTab }) {
   const linkPage = activeTab === 'red-join';
   const [team, setTeam] = useState(null);
   const [link, setLink] = useState(null);
+  const [rosterEntries, setRosterEntries] = useState([]);
+  const [activationCode, setActivationCode] = useState(null);
   const [error, setError] = useState(null);
   const [actionError, setActionError] = useState(null);
   const [attempt, setAttempt] = useState(0);
@@ -22,8 +24,20 @@ export default function RedTeam({ activeTab, setActiveTab }) {
     let mounted = true;
     const load = async () => {
       try {
-        const [nextTeam, nextLink] = await Promise.all([apiRequest('/red/team'), linkPage ? apiRequest('/red/team/join-link') : null]);
-        if (mounted) { setTeam(nextTeam); setLink(nextLink); }
+        const nextTeam = await apiRequest('/red/team');
+        let nextLink = null;
+        let nextRoster = [];
+        if (linkPage) {
+          if (leader && nextTeam.roster_team_id) {
+            [nextLink, nextRoster] = await Promise.all([
+              apiRequest('/red/team/roster-link'),
+              apiRequest('/red/team/roster'),
+            ]);
+          } else {
+            nextLink = await apiRequest('/red/team/join-link');
+          }
+        }
+        if (mounted) { setTeam(nextTeam); setLink(nextLink); setRosterEntries(nextRoster); }
       } catch (problem) { if (mounted) setError(problem); }
     };
     load();
@@ -36,6 +50,18 @@ export default function RedTeam({ activeTab, setActiveTab }) {
     setPending(true);
     try { setLink(await apiRequest('/red/team/join-link', { method: 'POST' })); }
     catch (problem) { setActionError(problem); }
+    finally { setPending(false); }
+  };
+
+  const issueActivationCode = async entry => {
+    setActionError(null);
+    setActivationCode(null);
+    setPending(true);
+    try {
+      const code = await apiRequest(`/red/team/roster/${encodeURIComponent(entry.id)}/activation-code`, { method: 'POST', body: {} });
+      setActivationCode({ ...code, name: entry.full_name });
+      setAttempt(previous => previous + 1);
+    } catch (problem) { setActionError(problem); }
     finally { setPending(false); }
   };
 
@@ -52,15 +78,29 @@ export default function RedTeam({ activeTab, setActiveTab }) {
         <p>{count}</p>
       </RedHero>
       {linkPage ? (
-        <Panel title="Invite team members">
+        <Panel title={team.roster_team_id ? 'Share Link With Your Team Members' : 'Invite team members'}>
           <div className="red-stack">
-            {link && <InviteStatus invite={link} />}
-            {full ? <p>Your team is full.</p> : (
-              <>
-                {link?.path && <ShareLink key={link.id} path={link.path} message={`Join ${team.leader_name}’s team in Operation R.E.D.`} />}
-                <div className="red-actions"><Btn variant="outline" loading={pending} onClick={() => link?.path ? setConfirm(true) : regenerate()}>{link ? 'Regenerate join link' : 'Generate join link'}</Btn></div>
-              </>
+            {team.roster_team_id && <p>Share this reusable link with your four team members. Members also need their private one-time activation code to set a PIN.</p>}
+            {!team.roster_team_id && link && <InviteStatus invite={link} />}
+            {team.roster_team_id && link?.path && <ShareLink key={link.id} path={link.path} message={`Join ${team.leader_name}’s team in Operation R.E.D.`} />}
+            {!team.roster_team_id && !full && link?.path && <ShareLink key={link.id} path={link.path} message={`Join ${team.leader_name}’s team in Operation R.E.D.`} />}
+            {!team.roster_team_id && full && <p>Your team is full.</p>}
+            {!team.roster_team_id && !full && <div className="red-actions"><Btn variant="outline" loading={pending} onClick={() => link?.path ? setConfirm(true) : regenerate()}>{link ? 'Regenerate join link' : 'Generate join link'}</Btn></div>}
+            {team.roster_team_id && rosterEntries.length > 0 && (
+              <Panel title="Member activation codes">
+                <ul className="red-list">
+                  {rosterEntries.map(entry => (
+                    <li key={entry.id}>
+                      <div><strong>{entry.full_name}</strong><p>{entry.phone || 'No phone on roster'}</p></div>
+                      {entry.linked_profile_id ? <small>Activated</small> : entry.review_status === 'ready'
+                        ? <Btn size="sm" variant="outline" loading={pending} onClick={() => issueActivationCode(entry)}>Issue one-time code</Btn>
+                        : <small>Roster record needs administrator review</small>}
+                    </li>
+                  ))}
+                </ul>
+              </Panel>
             )}
+            {activationCode && <Alert type="success" message={`One-time activation code for ${activationCode.name}: ${activationCode.code}. Share privately; it expires in 24 hours.`} />}
             {actionError && <Alert type="error" message={actionError.message} />}
           </div>
         </Panel>

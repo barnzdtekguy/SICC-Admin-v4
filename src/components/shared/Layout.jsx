@@ -90,7 +90,7 @@ function Sidebar({ groups, activeTab, collapsed, onToggle, onGo }) {
     <nav aria-label="Main" className="app-sidebar" data-collapsed={collapsed}>
       <div className="app-sidebar-brand">
         <img src="/salem-logo.png" alt="" width="38" height="38" />
-        {!collapsed && <div><div className="display">SICC Admin</div><small>Salem International</small></div>}
+        {!collapsed && <div><div className="display">Love Revolution App</div><small>Salem International</small></div>}
       </div>
       <div className="app-sidebar-groups">
         {groups.map(({ group, items }) => (
@@ -169,7 +169,7 @@ export default function Layout({ activeTab, setActiveTab, mobile, children }) {
 
   useEffect(() => {
     main.current?.scrollTo?.({ top: 0 });
-    document.title = `${pageName} · SICC Admin`;
+    document.title = `${pageName} · Love Revolution App`;
   }, [activeTab, pageName]);
   useEffect(() => {
     if (!mobile && open === 'more') close();
@@ -220,9 +220,9 @@ export default function Layout({ activeTab, setActiveTab, mobile, children }) {
       <Sidebar groups={grouped} activeTab={activeTab} collapsed={collapsed} onToggle={() => setCollapsed(value => !value)} onGo={go} />
       <div className="app-workspace">
         <header className="app-main-header">
-          <button type="button" className="app-mobile-brand" onClick={() => go('overview')} aria-label="SICC Admin home">
+          <button type="button" className="app-mobile-brand" onClick={() => go('overview')} aria-label="Love Revolution App home">
             <img src="/salem-logo.png" alt="" width="40" height="40" />
-            <span>{activeTab === 'overview' ? 'SICC Admin' : pageName}</span>
+            <span>{activeTab === 'overview' ? 'Love Revolution App' : pageName}</span>
           </button>
           <div className="app-page-title display">{(!redAccount || activeTab !== 'overview') && pageName}</div>
           <button type="button" className="app-header-button app-search-btn" onClick={showSearch} aria-label="Search (Ctrl K)" data-tour-target="search">
@@ -237,7 +237,7 @@ export default function Layout({ activeTab, setActiveTab, mobile, children }) {
             <span aria-hidden="true">{initials}</span>
           </button>
           {accountOpen && (
-            <FloatingCard id={accountId} title={showInstall ? 'Install SICC Admin' : 'Account'} triggerRef={accountTrigger} onClose={close} width={320}>
+            <FloatingCard id={accountId} title={showInstall ? 'Install Love Revolution App' : 'Account'} triggerRef={accountTrigger} onClose={close} width={320}>
               {showInstall ? <InstallApp nativeAvailable={installStatus === 'native'} onClose={close} /> : (
                 <>
                   <div className="floating-card-account"><strong>{profile.name}</strong><small>{[roleLabel, profile.department || profile.kdf_area].filter(Boolean).join(' · ')}</small></div>
@@ -292,7 +292,7 @@ export default function Layout({ activeTab, setActiveTab, mobile, children }) {
         {mobile && open === 'more' && (
           <FloatingCard id={moreId} title="More pages" triggerRef={moreTrigger} onClose={close} mobileSheet>
             <div className="floating-card-actions">
-              <button type="button" onClick={showSearch}><Search {...icon} /><span>Search SICC Admin</span><ChevronRight {...icon} /></button>
+              <button type="button" onClick={showSearch}><Search {...icon} /><span>Search Love Revolution App</span><ChevronRight {...icon} /></button>
               {nav.filter(page => !dockKeys.includes(page.key)).map(({ key, label }) => {
                 const Icon = ICON[key];
                 return <button key={key} type="button" onClick={() => go(key)} aria-current={activeTab === key ? 'page' : undefined}><Icon {...icon} /><span>{label}</span><ChevronRight {...icon} /></button>;

@@ -15,7 +15,7 @@ async function main() {
   const conn = await mysql.createConnection({ host: config.db.host, port: config.db.port, user: config.db.user, password: config.db.password, database: config.db.name, charset: 'utf8mb4', timezone: 'Z', dateStrings: true, multipleStatements: false });
   await conn.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
   await conn.query('START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY');
-  const lines = [`-- SICC Admin backup ${new Date().toISOString()} database=${config.db.name}`, 'SET FOREIGN_KEY_CHECKS=0;', "SET NAMES utf8mb4;"];
+  const lines = [`-- Love Revolution App backup ${new Date().toISOString()} database=${config.db.name}`, 'SET FOREIGN_KEY_CHECKS=0;', "SET NAMES utf8mb4;"];
   const [tables] = await conn.query('SHOW FULL TABLES WHERE Table_type = "BASE TABLE"');
   const counts = {};
   for (const row of tables) {

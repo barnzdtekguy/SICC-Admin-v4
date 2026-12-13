@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "SICC Admin",
-  "short_name": "SICC Admin",
+  "name": "Love Revolution App",
+  "short_name": "Love Revolution",
   "description": "Salem International Christian Centre: members, follow-ups and attendance.",
   "start_url": "/app/overview",
   "scope": "/",

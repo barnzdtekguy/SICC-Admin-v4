@@ -34,7 +34,7 @@ export default function InstallApp({ nativeAvailable, onClose }) {
       <div className="app-install-copy">
         <img src="/icons/icon-192.png" width="44" height="44" alt="" />
         <div>
-          <p>Open SICC Admin directly from your home screen or app menu.</p>
+          <p>Open Love Revolution App directly from your home screen or app menu.</p>
           {canPrompt ? <p>Choose <strong>Install app</strong> and confirm in your browser.</p> : <InstallInstructions />}
         </div>
       </div>

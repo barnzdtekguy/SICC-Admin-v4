@@ -17,7 +17,7 @@ const roles = [
 const reply = (data, status = 200) => new Response(JSON.stringify(status < 400 ? { data } : data), { status });
 const visit = path => window.history.replaceState({}, '', path);
 async function dismissInstallCard() {
-  const card = await screen.findByRole('dialog', { name: 'Install SICC Admin' });
+  const card = await screen.findByRole('dialog', { name: 'Install Love Revolution App' });
   expect(screen.getByRole('button', { name: 'Account menu' })).toHaveAttribute('aria-controls', card.id);
   fireEvent.click(within(card).getByRole('button', { name: 'Not now' }));
 }
@@ -57,13 +57,13 @@ describe('the welcome tour', () => {
     await dismissInstallCard();
 
     const guide = within(await screen.findByRole('dialog', { name: 'Welcome tour' }));
-    expect(guide.getByRole('heading')).toHaveTextContent('Welcome to SICC Admin');
+    expect(guide.getByRole('heading')).toHaveTextContent('Welcome to Love Revolution App');
     expect(guide.getByRole('button', { name: 'Back' })).toBeDisabled();
     const next = () => fireEvent.click(guide.getByRole('button', { name: 'Next' }));
     next();
-    expect(guide.getByRole('heading')).not.toHaveTextContent('Welcome to SICC Admin');
+    expect(guide.getByRole('heading')).not.toHaveTextContent('Welcome to Love Revolution App');
     fireEvent.click(guide.getByRole('button', { name: 'Back' }));
-    expect(guide.getByRole('heading')).toHaveTextContent('Welcome to SICC Admin');
+    expect(guide.getByRole('heading')).toHaveTextContent('Welcome to Love Revolution App');
 
     let isLast = false;
     const titles = [];
@@ -111,7 +111,7 @@ it('waits for required security setup and validates the new password before send
   const { calls } = stubSession('bishop', { restrictions: ['password_change'] });
   render(<App />);
   expect(await screen.findByRole('heading', { name: 'Choose a new password' })).toBeInTheDocument();
-  expect(screen.queryByRole('dialog', { name: 'Install SICC Admin' })).toBeNull();
+  expect(screen.queryByRole('dialog', { name: 'Install Love Revolution App' })).toBeNull();
   expect(screen.queryByRole('dialog', { name: 'Welcome tour' })).toBeNull();
   const current = screen.getByLabelText(/^Temporary password/);
   const next = screen.getByLabelText(/^New password/);

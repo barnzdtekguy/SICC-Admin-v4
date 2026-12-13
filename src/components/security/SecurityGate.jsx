@@ -15,7 +15,7 @@ export default function SecurityGate() {
       <section className="quick-login-card" aria-labelledby="pin-setup-title">
         <div className="quick-login-brand"><img src="/salem-logo.png" alt="" width="52" height="52" /></div>
         <h1 className="display" id="pin-setup-title">Secure Your Account</h1>
-        <p className="quick-login-intro">Create a 4-digit PIN for faster access to your SICC Admin dashboard.</p>
+        <p className="quick-login-intro">Create a 4-digit PIN for faster access to your Love Revolution App dashboard.</p>
         <PinForm action="setup" onSaved={applySession} />
         <div className="quick-login-links"><Btn variant="ghost" onClick={() => logout()}>Sign out</Btn></div>
       </section>

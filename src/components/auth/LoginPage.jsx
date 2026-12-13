@@ -125,7 +125,7 @@ export default function LoginPage({ redPin = false }) {
 
     const subject = encodeURIComponent('Password Reset Notification');
     const body = encodeURIComponent(
-      `A user has requested a password reset for the SICC Admin portal.\n\nIdentifier: ${trimmedIdentifier}\nRequested via: ${activeTab.label}\n\nPlease assist with account recovery.`
+      `A user has requested a password reset for the Love Revolution App portal.\n\nIdentifier: ${trimmedIdentifier}\nRequested via: ${activeTab.label}\n\nPlease assist with account recovery.`
     );
 
     window.location.href = `mailto:admin@sicc.org?subject=${subject}&body=${body}`;
@@ -159,7 +159,7 @@ export default function LoginPage({ redPin = false }) {
             <img src="/salem-logo.png" alt="Salem Logo" style={s.logo} />
           </div>
 
-          <h1 style={s.heading}>{mfaChallenge ? 'Two-step verification' : redPin ? 'Sign In with PIN' : step === 1 ? 'Log In to SICC Admin' : 'Enter your Password'}</h1>
+          <h1 style={s.heading}>{mfaChallenge ? 'Two-step verification' : redPin ? 'Sign In with PIN' : step === 1 ? 'Log In to Love Revolution App' : 'Enter your Password'}</h1>
           <div style={s.goldBar} />
           <p style={s.tagline}>{redPin ? 'Operation R.E.D.' : 'Internal Administrative Portal'}</p>
 
@@ -168,7 +168,7 @@ export default function LoginPage({ redPin = false }) {
           {mfaChallenge ? (
             <form onSubmit={handleMfa} style={s.form}>
               <p style={{ fontSize: 13, color: C.textSecondary, lineHeight: 1.5, textAlign: 'center' }}>
-                {useRecovery ? 'Enter one of your saved recovery codes. Each code works once.' : 'Open your authenticator app and enter the 6-digit code for SICC Admin.'}
+                {useRecovery ? 'Enter one of your saved recovery codes. Each code works once.' : 'Open your authenticator app and enter the 6-digit code for Love Revolution App.'}
               </p>
               <div style={s.fieldWrap}>
                 <div style={s.inputRow}>

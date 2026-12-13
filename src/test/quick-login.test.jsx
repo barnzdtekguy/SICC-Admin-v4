@@ -129,7 +129,7 @@ describe('returning users', () => {
   it('shows normal sign-in on unknown browsers and bypasses PIN when the session is valid', async () => {
     const api = stubApi({ '/auth/me': signedOut });
     const first = render(<App />);
-    expect(await screen.findByRole('heading', { name: 'Log In to SICC Admin' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Log In to Love Revolution App' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Welcome Back' })).toBeNull();
     expect(api.some(call => call.path === '/auth/me')).toBe(true);
     first.unmount();

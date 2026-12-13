@@ -52,7 +52,7 @@ function verifyTotp(secret, code, { now = Date.now(), window = 1, lastStep = nul
   return null;
 }
 
-const otpauthUrl = ({ secret, account, issuer = 'SICC Admin' }) =>
+const otpauthUrl = ({ secret, account, issuer = 'Love Revolution App' }) =>
   `otpauth://totp/${encodeURIComponent(`${issuer}:${account}`)}?secret=${secret}&issuer=${encodeURIComponent(issuer)}&algorithm=SHA1&digits=6&period=30`;
 
 function generateRecoveryCodes(count = 8) {

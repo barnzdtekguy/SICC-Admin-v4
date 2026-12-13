@@ -29,7 +29,7 @@ describe('routing and auth gates', () => {
     mockApi({ '/auth/me': [{ error: 'Please sign in to continue.' }, 401] });
     goto('/app/followup');
     render(<App />);
-    expect(await screen.findByRole('heading', { name: /log in to sicc admin/i })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /log in to love revolution app/i })).toBeInTheDocument();
     expect(window.location.pathname).toBe('/login');
   });
 
@@ -60,16 +60,16 @@ describe('routing and auth gates', () => {
     Object.assign(installEvent, { prompt: vi.fn().mockResolvedValue(undefined), userChoice });
     act(() => window.dispatchEvent(installEvent));
     expect(installEvent.defaultPrevented).toBe(true);
-    expect(screen.queryByRole('dialog', { name: 'Install SICC Admin' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Install Love Revolution App' })).toBeNull();
     await userEvent.type(await screen.findByLabelText('Email'), 'ada@test.local');
     await userEvent.click(screen.getByRole('button', { name: /next/i }));
     await userEvent.type(await screen.findByLabelText('Password'), 'Granite!Lantern-7731');
     await userEvent.click(screen.getByRole('button', { name: /log in$/i }));
     expect(await screen.findByRole('heading', { name: /two-step verification/i })).toBeInTheDocument();
-    expect(screen.queryByRole('dialog', { name: 'Install SICC Admin' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Install Love Revolution App' })).toBeNull();
     await userEvent.type(screen.getByLabelText(/authenticator code/i), '123456');
     await userEvent.click(screen.getByRole('button', { name: /verify and sign in/i }));
-    const installCard = await screen.findByRole('dialog', { name: 'Install SICC Admin' });
+    const installCard = await screen.findByRole('dialog', { name: 'Install Love Revolution App' });
     await userEvent.click(within(installCard).getByRole('button', { name: 'Install app' }));
     expect(installEvent.prompt).toHaveBeenCalledOnce();
     await waitFor(() => expect(installCard).not.toBeInTheDocument());
@@ -126,7 +126,7 @@ describe('app installation', () => {
     mockApi({ '/auth/me': session() });
     goto('/app/overview');
     const firstVisit = render(<App />);
-    const card = await screen.findByRole('dialog', { name: 'Install SICC Admin' });
+    const card = await screen.findByRole('dialog', { name: 'Install Love Revolution App' });
     expect(within(card).getByText('Add to Home Screen')).toBeInTheDocument();
     await userEvent.click(within(card).getByRole('button', { name: 'Not now' }));
     expect(card).not.toBeInTheDocument();
@@ -134,17 +134,17 @@ describe('app installation', () => {
     firstVisit.unmount();
     render(<App />);
     const account = await screen.findByRole('button', { name: 'Account menu' });
-    expect(screen.queryByRole('dialog', { name: 'Install SICC Admin' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Install Love Revolution App' })).toBeNull();
     await userEvent.click(account);
     await userEvent.click(screen.getByRole('button', { name: 'Install app on this device' }));
-    const reopened = await screen.findByRole('dialog', { name: 'Install SICC Admin' });
+    const reopened = await screen.findByRole('dialog', { name: 'Install Love Revolution App' });
     expect(within(reopened).getByText('Add to Home Screen')).toBeInTheDocument();
     await userEvent.keyboard('{Escape}');
     expect(reopened).not.toBeInTheDocument();
     expect(account).toHaveFocus();
   });
 
-  it('skips the install offer when SICC Admin opens as an installed app', async () => {
+  it('skips the install offer when Love Revolution App opens as an installed app', async () => {
     vi.spyOn(window, 'matchMedia').mockImplementation(query => ({
       matches: query === '(display-mode: standalone)', addEventListener() {}, removeEventListener() {},
     }));
@@ -153,7 +153,7 @@ describe('app installation', () => {
     render(<App />);
     await userEvent.click(await screen.findByRole('button', { name: 'Account menu' }));
     expect(await screen.findByRole('dialog', { name: 'Account' })).toBeInTheDocument();
-    expect(screen.queryByRole('dialog', { name: 'Install SICC Admin' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Install Love Revolution App' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Install app on this device' })).toBeNull();
   });
 });

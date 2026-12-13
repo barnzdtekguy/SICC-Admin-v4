@@ -71,7 +71,7 @@ export function AuthProvider({ children }) {
         if (error.status === 401) {
           const available = await detectQuickLogin();
           if (active) setQuickAvailable(available);
-        } else if (!QUIET.includes(error.message)) console.error('Unable to restore the SICC Admin session:', error);
+        } else if (!QUIET.includes(error.message)) console.error('Unable to restore the Love Revolution App session:', error);
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -115,6 +115,7 @@ export function AuthProvider({ children }) {
     return signIn('/auth/login', { identifier: value, password, rememberMe });
   };
   const loginWithPin = (phone, pin) => signIn('/auth/red-pin/login', { phone, pin });
+  const loginWithRoster = (kind, action, body) => signIn(`/public/red/roster/${kind}/${action}`, body);
 
   const unlockPin = async pin => {
     const result = await unlockWithPin(pin);
@@ -162,7 +163,7 @@ export function AuthProvider({ children }) {
     user, profile, restrictions, sessionInfo, notice, mfaChallenge, loading, quickLogin, quickAvailable,
     showWelcomeTour, dismissWelcomeTour,
     isAuthenticated: !!user && !!profile,
-    login, loginWithPin, unlockPin, verifyMfa, cancelMfa: () => setMfaChallenge(null), logout, refresh, applySession, clearNotice: () => setNotice(''),
+    login, loginWithPin, loginWithRoster, unlockPin, verifyMfa, cancelMfa: () => setMfaChallenge(null), logout, refresh, applySession, clearNotice: () => setNotice(''),
   }), [user, profile, restrictions, sessionInfo, notice, mfaChallenge, loading, logout, refresh, applySession, showWelcomeTour, dismissWelcomeTour, quickLogin, quickAvailable]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

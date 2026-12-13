@@ -1,4 +1,4 @@
-/* SICC Admin service worker: app-shell caching, offline fallback, and push notifications.
+/* Love Revolution App service worker: app-shell caching, offline fallback, and push notifications.
    API responses are NEVER cached (they contain personal data). */
 const VERSION = 'sicc-v4-1';
 const SHELL = ['/offline.html', '/manifest.json', '/icons/icon-192.png', '/salem-logo.png'];
@@ -32,8 +32,8 @@ self.addEventListener('fetch', event => {
 
 self.addEventListener('push', event => {
   let data = {};
-  try { data = event.data ? event.data.json() : {}; } catch { data = { title: 'SICC Admin', body: event.data && event.data.text() }; }
-  event.waitUntil(self.registration.showNotification(data.title || 'SICC Admin', {
+  try { data = event.data ? event.data.json() : {}; } catch { data = { title: 'Love Revolution App', body: event.data && event.data.text() }; }
+  event.waitUntil(self.registration.showNotification(data.title || 'Love Revolution App', {
     body: data.body || '', icon: '/icons/icon-192.png', badge: '/icons/icon-192.png', data: { link: data.link || '/app/overview' }, tag: data.type || 'sicc',
   }));
 });

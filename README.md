@@ -1,4 +1,4 @@
-# SICC Admin v4
+# Love Revolution App
 
 Church administration portal for Salem International Christian Centre: members, follow-ups, service and programme attendance, reports and communication, for the Bishop, administrators, pastors, department leaders and KDF coordinators.
 
@@ -38,6 +38,7 @@ After building, run `node scripts/tests/quick-login-layout.mjs "<path-to-Chrome-
 | `npm run backup` | Encrypted database backup → `backups/` |
 | `npm run restore-check -- <file> [--into <scratch-db>]` | Prove a backup restores |
 | `npm run find-duplicates` | List old duplicate attendance rows blocking a DB unique rule |
+| `npm run import-red-roster -- <approved.docx>` | Validate the Project 3000 roster (dry-run); add `--apply` only after review |
 | `npm run vapid` | Generate keys for browser push notifications |
 | `npm run smoke` | Read-only deployment check for the API, database, and web app |
 | `npm run test:smoke` | End-to-end test against a server with a fresh, disposable database |
@@ -61,3 +62,5 @@ src/
   components/<role>/               per-role dashboards
 public/                            service worker, manifest, icons, offline page
 ```
+
+The approved roster import preserves linked accounts on re-import. Resolve flagged roster records in the admin roster screen before issuing private one-time activation codes. R.E.D. users set a reusable PIN; phone-less members activate with their rostered name and code, then sign in with their name and PIN.
